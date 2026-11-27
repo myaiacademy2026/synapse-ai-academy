@@ -13,16 +13,27 @@
    - If you leave it ON, users must click the confirmation email before signing in (the app already handles this and shows the right message).
 
 ## 3. Add your project keys
-1. In Supabase go to **Project Settings → API**.
-2. Copy the **Project URL** and the **anon public** key.
-3. Open `config.js` in this repo and replace:
+Supabase's newer dashboard has no **Settings → API** page. Use one of these paths:
+
+**Easiest — Connect dialog**
+1. Open your Supabase project.
+2. Click **Connect** near the top right.
+3. Select a framework (or leave the default).
+4. You'll see the **Project URL** and the **publishable key** (`sb_publishable_...`) ready to copy.
+
+**Or — API Keys page**
+1. Go to **Project Settings → API Keys**.
+2. Copy the **publishable key** (`sb_publishable_...`). A legacy `anon` key also works.
+3. The **Project URL** is shown in the Connect dialog, or under **Project Settings → General**.
+
+Then open `config.js` in this repo and replace:
 
 ```js
 window.SYNAPSE_SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
 window.SYNAPSE_SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
 ```
 
-The anon key is safe to commit — Supabase RLS protects the data.
+Use the **publishable key** (`sb_publishable_...`), not the secret key (`sb_secret_...`). The publishable key is safe to commit — Supabase RLS protects the data. Never put a secret/service_role key in this file.
 
 ## 4. Push to GitHub
 ```bash
