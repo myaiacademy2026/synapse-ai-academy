@@ -1,0 +1,1576 @@
+/* ============================================================
+   SYNAPSE — AI Academy · Core Engine
+   ============================================================ */
+
+/* ---------- Utilities ---------- */
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function toast(msg, badge) {
+  var root = $('#toastRoot');
+  var t = document.createElement('div');
+  t.className = 'toast' + (badge ? ' badge' : '');
+  t.textContent = msg;
+  root.appendChild(t);
+  setTimeout(function () { t.remove(); }, 3200);
+}
+/* icon helper — uses the sprite defined in index.html */
+function ic(name, cls) { return '<svg class="ico ' + (cls || '') + '"><use href="#i-' + name + '"></use></svg>'; }
+
+/* ---------- State & Supabase auth ---------- */
+var SKEY = 'synapse_state_v1';
+var SESSION_KEY = 'synapse_supabase_session_v1';
+var SUPA_URL = String(window.SYNAPSE_SUPABASE_URL || '').replace(/\/$/, '');
+var SUPA_KEY = window.SYNAPSE_SUPABASE_ANON_KEY || '';
+var supaSession = null;
+var syncTimer = null, supaSyncing = false, stateReady = false;
+
+try { supaSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { supaSession = null; }
+
+function defaultState() {
+  return {
+    plan:'free', accent:'gold', frame:'none', name:'Explorer', avatar:'👤',
+    xp:0, streak:0, completed:{}, badges:[], worldsCompleted:{}
+  };
+}
+function normalizeState(s) {
+  var d = defaultState(), k;
+  if (!s || typeof s !== 'object') return d;
+  for (k in d) if (s[k] === undefined) s[k] = d[k];
+  if (!s.completed || typeof s.completed !== 'object') s.completed = {};
+  if (!Array.isArray(s.badges)) s.badges = [];
+  if (!s.name) s.name = 'Explorer';
+  if (!s.avatar) s.avatar = '👤';
+  if (!s.plan) s.plan = 'free';
+  var THEME_IDS_TMP = ['gold','copper','sage','mauve','ocean','emerald','crimson','amber','slate','violet'];
+  if (THEME_IDS_TMP.indexOf(s.accent) < 0) s.accent = 'gold';
+  return s;
+}
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { return {}; }
+}
+var state = normalizeState(loadState());
+var THEME_IDS = ['gold','copper','sage','mauve','ocean','emerald','crimson','amber','slate','violet'];
+
+function supaConfigured() { return !!SUPA_URL && !!SUPA_KEY && SUPA_URL.indexOf('YOUR-PROJECT') < 0; }
+
+function currentUser() {
+  if (!supaSession || !supaSession.user) return null;
+  var u = supaSession.user;
+  var meta = u.user_metadata || {};
+  return {
+    id: u.id,
+    email: u.email,
+    name: meta.name || (u.email ? u.email.split('@')[0] : 'Explorer'),
+    avatar: meta.avatar || '👤',
+    plan: state.plan || 'free'
+  };
+}
+function writeSession(s) {
+  supaSession = s;
+  try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
+}
+function setSessionFromAuth(d) {
+  if (!d || !d.access_token) return;
+  writeSession({
+    access_token: d.access_token,
+    refresh_token: d.refresh_token,
+    token_type: d.token_type || 'bearer',
+    expires_in: d.expires_in,
+    expires_at: Date.now() + (Number(d.expires_in || 3600) * 1000),
+    user: d.user || null
+  });
+}
+function supaHeaders(auth) {
+  var h = { 'apikey': SUPA_KEY, 'Content-Type': 'application/json' };
+  if (auth && supaSession && supaSession.access_token) h.Authorization = 'Bearer ' + supaSession.access_token;
+  return h;
+}
+function supaMessage(d, res) {
+  return (d && (d.msg || d.message || d.error_description || d.error)) || ('Request failed (' + res.status + ')');
+}
+async function supaRequest(path, options, auth) {
+  var opts = options || {};
+  opts.headers = Object.assign(supaHeaders(auth), opts.headers || {});
+  var res = await fetch(SUPA_URL + path, opts);
+  var text = await res.text();
+  var data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = { message: text }; }
+  if (!res.ok) throw new Error(supaMessage(data, res));
+  return data;
+}
+async function ensureValidSession() {
+  if (!supaSession) throw new Error('Not signed in.');
+  if (supaSession.expires_at && Date.now() < supaSession.expires_at - 60000) return;
+  if (!supaSession.refresh_token) throw new Error('Session expired. Please sign in again.');
+  var d = await supaRequest('/auth/v1/token?grant_type=refresh_token', {
+    method: 'POST', body: JSON.stringify({ refresh_token: supaSession.refresh_token })
+  }, false);
+  setSessionFromAuth(d);
+}
+function scheduleSync() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(function () { syncProgress().catch(function () {}); }, 700);
+}
+function saveState() {
+  try { localStorage.setItem(SKEY, JSON.stringify(state)); } catch (e) {}
+  if (supaSession && supaSession.user && stateReady) scheduleSync();
+}
+async function syncProgress() {
+  if (!supaConfigured() || !supaSession || !supaSession.user || supaSyncing) return;
+  supaSyncing = true;
+  try {
+    await ensureValidSession();
+    await supaRequest('/rest/v1/user_progress?on_conflict=user_id', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ user_id: supaSession.user.id, state: state, updated_at: new Date().toISOString() })
+    }, true);
+  } finally { supaSyncing = false; }
+}
+async function loadRemoteProgress() {
+  if (!supaSession || !supaSession.user) return;
+  await ensureValidSession();
+  var rows = await supaRequest('/rest/v1/user_progress?user_id=eq.' + encodeURIComponent(supaSession.user.id) + '&select=state', { method: 'GET' }, true);
+  if (rows && rows[0] && rows[0].state) {
+    state = normalizeState(rows[0].state);
+    try { localStorage.setItem(SKEY, JSON.stringify(state)); } catch (e) {}
+  }
+  stateReady = true;
+}
+async function supaSignup(email, password, name) {
+  var d = await supaRequest('/auth/v1/signup', {
+    method: 'POST',
+    body: JSON.stringify({ email: email, password: password, data: { name: name, avatar: '👤', plan: 'free' } })
+  }, false);
+  if (d && d.session) {
+    setSessionFromAuth(d.session);
+    state = normalizeState({ plan:'free', name:name, avatar:'👤' });
+    await loadRemoteProgress();
+    saveState();
+    return { signedIn: true };
+  }
+  return { signedIn: false, needsConfirmation: true };
+}
+async function supaLogin(email, password) {
+  var d = await supaRequest('/auth/v1/token?grant_type=password', {
+    method: 'POST', body: JSON.stringify({ email: email, password: password })
+  }, false);
+  setSessionFromAuth(d);
+  await loadRemoteProgress();
+  saveState();
+  return { signedIn: true };
+}
+async function supaLogout() {
+  try { if (supaSession) await supaRequest('/auth/v1/logout', { method: 'POST' }, true); } catch (e) {}
+  clearTimeout(syncTimer);
+  writeSession(null);
+  stateReady = false;
+  state = normalizeState({});
+}
+
+/* ---------- Legacy curriculum (fallback — extended data lives in curriculum.js) ---------- */
+var WORLD_DEFS = [
+  { id:'foundations', name:'Foundations of AI', icon:'foundation', color:'#d6a854', tier:'Foundation', badge:'genesis', desc:'What AI is, how it learns, and where you already use it every day.' },
+  { id:'math', name:'Mathematics for AI', icon:'math', color:'#c9956b', tier:'Foundation', badge:'mathematician', desc:'The linear algebra, calculus and probability that AI is written in.' },
+  { id:'neural-nets', name:'Neural Networks', icon:'neural', color:'#8fae87', tier:'Foundation', badge:'thinker', desc:'Neurons, activations, backpropagation and stable training.' },
+  { id:'machine-learning', name:'Machine Learning', icon:'ml', color:'#a488b8', tier:'Foundation', badge:'scholar', desc:'Supervised, unsupervised and ensemble learning from first principles.' },
+  { id:'deep-learning', name:'Deep Learning', icon:'deep', color:'#c98a8a', tier:'Intermediate', badge:'coder', desc:'Training loops, loss functions, optimizers and debugging.' },
+  { id:'data-engineering', name:'Data Engineering', icon:'data', color:'#b8a06c', tier:'Intermediate', badge:'builder', desc:'Pipelines, feature stores, data quality and reliable datasets.' },
+  { id:'computer-vision', name:'Computer Vision', icon:'vision', color:'#7fa89a', tier:'Intermediate', badge:'seer', desc:'Convolutions, classic architectures, detection and segmentation.' },
+  { id:'nlp', name:'Natural Language', icon:'language', color:'#d4a24c', tier:'Intermediate', badge:'linguist', desc:'Tokens, embeddings, sequence models and language evaluation.' },
+  { id:'transformers', name:'Transformers', icon:'transformer', color:'#b891a8', tier:'Advanced', badge:'architect', desc:'Attention, positional encoding and efficient architectures.' },
+  { id:'llm', name:'Large Language Models', icon:'llm', color:'#d6a854', tier:'Advanced', badge:'llm', desc:'Pretraining, scaling laws, in-context learning and limitations.' },
+  { id:'prompt-eng', name:'Prompt Engineering', icon:'prompt', color:'#7fa89a', tier:'Intermediate', badge:'promptmaster', desc:'Prompt anatomy, few-shot patterns, reasoning and security.' },
+  { id:'rag', name:'RAG & Retrieval', icon:'rag', color:'#a89878', tier:'Advanced', badge:'retriever', desc:'Vector search, retrieval pipelines, grounding and evaluation.' },
+  { id:'fine-tuning', name:'Fine-Tuning', icon:'tuning', color:'#cc8f5e', tier:'Advanced', badge:'tuner', desc:'LoRA, SFT, RLHF, DPO and safe alignment practices.' },
+  { id:'agents', name:'AI Agents & Tools', icon:'agent', color:'#c9956b', tier:'Advanced', badge:'agent', desc:'Reasoning loops, tool calling, memory and multi-agent systems.' },
+  { id:'multimodal', name:'Multimodal AI', icon:'multimodal', color:'#b891a8', tier:'Advanced', badge:'polyglot', desc:'Vision-language, audio, video and fused modalities.' },
+  { id:'evaluation', name:'Model Evaluation', icon:'evaluation', color:'#a488b8', tier:'Advanced', badge:'critic', desc:'Metrics, benchmarks, human eval and eval-driven development.' },
+  { id:'mlops', name:'MLOps & Production', icon:'mlops', color:'#8fae87', tier:'Expert', badge:'operator', desc:'Deployment, CI/CD, monitoring, drift and scaling inference.' },
+  { id:'safety', name:'AI Safety & Ethics', icon:'safety', color:'#c98a8a', tier:'Expert', badge:'ethicist', desc:'Bias, privacy, misinformation, robustness and governance.' },
+  { id:'frontiers', name:'AI Frontiers', icon:'frontiers', color:'#b89ac0', tier:'Expert', badge:'visionary', desc:'Emerging architectures, reasoning models and embodied AI.' },
+  { id:'research', name:'Research & Practice', icon:'research', color:'#d6a854', tier:'Expert', badge:'researcher', desc:'Reading papers, designing experiments and sharing results.' }
+];
+
+var LESSON_TITLES = [
+  ['What is AI?','AI, ML & Deep Learning','The History of AI','AI All Around You','How AI Systems Are Built'],
+  ['Linear Algebra for AI','Calculus & Gradients','Probability & Statistics','Vectors, Norms & Similarity','Optimization Basics'],
+  ['Meet the Neuron','Activation Functions','Building Layers','Backpropagation','Initialization & Normalization'],
+  ['Supervised Learning','Unsupervised Learning','Classical Algorithms','Ensemble Methods','Validation & Model Selection'],
+  ['The Training Loop','Loss Functions','Optimizers','Regularization','Debugging Training'],
+  ['Data Pipelines','Feature Engineering','Feature Stores','Data Quality','Labeling & Datasets'],
+  ['Image Fundamentals','Convolutional Networks','Classic Architectures','Detection & Segmentation','Vision in Practice'],
+  ['Text Preprocessing','Embeddings','Sequence Models','NLP Tasks','Evaluating Language Models'],
+  ['Self-Attention','Multi-Head Attention','Positional Encoding','Transformer Architecture','Attention Efficiency'],
+  ['Pretraining Objectives','Scaling Laws','In-Context Learning','Hallucinations','Capabilities & Limits'],
+  ['Anatomy of a Prompt','Few-Shot Patterns','Chain of Thought','Structured Output','Prompt Security'],
+  ['Why Retrieval Matters','Embedding Models','Vector Databases','The RAG Pipeline','Evaluating RAG'],
+  ['When to Fine-Tune','Parameter-Efficient Tuning','Supervised Fine-Tuning','RLHF & DPO','Alignment & Safety'],
+  ['Agent Fundamentals','Tool Calling','ReAct & Planning','Memory Systems','Multi-Agent Systems'],
+  ['Multimodal Foundations','Vision-Language Models','Audio & Speech','Video & Temporal','Multimodal Applications'],
+  ['Metrics That Matter','Imbalanced Data','Benchmarks & Contamination','Human & LLM Eval','Eval-Driven Development'],
+  ['Deployment Patterns','CI/CD for Models','Monitoring & Drift','Scaling Inference','Cost & Latency'],
+  ['Bias & Fairness','Privacy','Misinformation','Robustness','Governance & Regulation'],
+  ['Emerging Architectures','Reasoning Models','AI for Science','Embodied AI','The Path to AGI'],
+  ['Reading Research Papers','Experiment Design','Reproducibility','Technical Communication','Building a Portfolio']
+];
+
+var LESSON_POINTS = [
+  [
+    ['AI is math, data and code working together','Systems learn patterns from examples, not fixed rules','Narrow AI excels at one task; general AI does not exist yet','Recommendations, vision, speech and assistants are everyday AI'],
+    ['AI is the umbrella field; ML is a subset of it','Deep learning uses neural networks with many layers','ML learns from data instead of hand-coded rules','Choose the simplest approach that solves the problem'],
+    ['Turing asked if machines can think in 1950','Perceptrons and expert systems drove the early waves','The deep learning era arrived with data, GPUs and backprop','Transformers reshaped the field from 2017 onward'],
+    ['Ranking systems decide what you see online','Vision and speech models turn signals into decisions','Rule-based software is not AI unless it learns','Adaptation to new examples is the key signal'],
+    ['Frame the problem and define success metrics first','Collect and clean data, then choose a model','Train, evaluate on unseen data, then deploy','Monitor the system because real data changes']
+  ],
+  [
+    ['Vectors represent items; matrices hold batches of them','The dot product measures alignment between vectors','Cosine similarity compares direction, ignoring magnitude','Matrix shapes must line up: (m×n)(n×p) = (m×p)'],
+    ['A derivative measures sensitivity to small changes','The gradient points uphill toward steepest increase','Gradient descent steps in the opposite direction','The chain rule makes backpropagation possible'],
+    ['Models output probabilities, not certainties','Bayes rule updates beliefs with new evidence','Mean and variance describe center and spread','Cross-entropy punishes confident wrong answers'],
+    ['L2 norm is straight-line length; L1 sums absolute values','Cosine similarity is scale-invariant and ideal for text','Nearest-neighbor search powers retrieval and clustering','High dimensions make distance less informative'],
+    ['Convex problems have a single global minimum','Deep networks are non-convex with many saddle points','Momentum smooths steps and escapes flat regions','Learning-rate schedules balance speed and stability']
+  ],
+  [
+    ['Inputs are multiplied by learned weights','A bias shifts the activation threshold','An activation function decides whether the neuron fires','Learning means adjusting weights and bias'],
+    ['ReLU is cheap and the default for hidden layers','Sigmoid and tanh saturate and can slow learning','Softmax turns logits into class probabilities','Dead ReLUs stop updating; leaky variants help'],
+    ['Input, hidden and output layers each play a role','A forward pass computes the prediction','Depth lets the network build abstract features','Parameter count grows with layer width'],
+    ['Cache activations during the forward pass','Gradients flow backward via the chain rule','Each layer computes a local derivative','Vanishing gradients shrink signals in deep networks'],
+    ['Xavier suits sigmoid; He suits ReLU','Batch normalization stabilizes training','Residual connections give gradients a shortcut','Good initialization prevents exploding signals']
+  ],
+  [
+    ['Features are inputs; labels are correct answers','Regression predicts numbers; classification predicts categories','The goal is generalization to unseen data','Overfitting means memorizing instead of learning'],
+    ['Clustering groups similar examples without labels','PCA projects data onto directions of most variance','Dimensionality reduction compresses while preserving structure','Evaluation is harder without ground truth'],
+    ['Linear regression fits a straight-line relationship','Logistic regression outputs a probability via sigmoid','Decision trees split on features to maximize purity','kNN classifies by nearby examples'],
+    ['Bagging builds trees in parallel to reduce variance','Random forests add random feature subsets','Boosting fits each new model to previous errors','Ensembles often beat any single model'],
+    ['Split data into train, validation and test sets','K-fold cross-validation gives a steadier estimate','Leakage silently inflates scores','Tune hyperparameters on validation, never on test']
+  ],
+  [
+    ['A forward pass produces a prediction','Loss measures how wrong the prediction is','A backward pass computes gradients','The optimizer updates weights; repeat in batches'],
+    ['MSE suits regression; cross-entropy suits classification','Loss choice defines what wrong means','Huber loss is robust to outliers','The right loss aligns training with your goal'],
+    ['SGD moves using one gradient at a time','Momentum accumulates past directions','Adam adapts step size per parameter','Schedules decay the learning rate over time'],
+    ['Weight decay discourages large weights','Dropout zeroes activations during training','Early stopping halts when validation stops improving','Augmentation expands the effective dataset'],
+    ['Plot loss curves to spot divergence or plateaus','Exploding gradients need clipping','Dead ReLUs stem from large negative biases','Check data and labels before blaming the model']
+  ],
+  [
+    ['ETL and ELT move raw data into usable form','Pipelines must be repeatable and versioned','Schema changes break downstream models','Pipeline failures are a top production cause'],
+    ['Encode categories and scale numeric features','Create interactions that carry domain signal','Leakage happens when future info enters features','Document every feature definition'],
+    ['One definition shared by training and serving','Point-in-time correctness avoids leakage','Online and offline stores serve different latencies','Reuse cuts duplication and skew'],
+    ['Contracts define expected schema and ownership','Validate missing values and ranges early','Monitor distributions for drift','Bad data silently degrades models'],
+    ['Annotation quality sets the ceiling','Active learning labels the most useful examples','Dataset cards document scope and limits','Check licensing and consent before training']
+  ],
+  [
+    ['Images are grids of pixels with color channels','Augmentation improves robustness to variation','Normalization stabilizes training','Resolution trades detail against compute'],
+    ['Convolution finds local spatial patterns','Padding preserves spatial dimensions','Stride controls output resolution','Pooling summarizes regions and reduces size'],
+    ['LeNet proved CNNs for digit recognition','AlexNet and VGG stacked deeper layers','ResNet added skip connections for very deep nets','Transfer learning reuses pretrained features'],
+    ['Detection finds objects with bounding boxes','IoU measures overlap between boxes','Two-stage detectors are accurate; single-stage are fast','Segmentation labels pixels, not just boxes'],
+    ['Fine-tune pretrained models on your data','Handle lighting, blur and occlusion in training','Watch inference cost on edge devices','Audit errors across subgroups']
+  ],
+  [
+    ['Tokenization splits text into model units','Subword tokens handle rare words','Normalization standardizes case and punctuation','Vocabulary size trades coverage against cost'],
+    ['Embeddings map tokens to meaning vectors','Semantic similarity becomes geometric distance','Contextual embeddings change with surrounding words','Static word vectors cannot resolve polysemy'],
+    ['RNNs carry state across time steps','LSTMs and GRUs gate information flow','Vanishing gradients limit long sequences','Attention replaced recurrence for long-range links'],
+    ['Classification assigns labels to text','NER extracts entities like names and dates','Translation and summarization generate text','Question answering grounds answers in context'],
+    ['Perplexity measures next-token uncertainty','BLEU and ROUGE compare n-gram overlap','Human evaluation catches what metrics miss','Task-specific eval beats generic scores']
+  ],
+  [
+    ['Queries, keys and values are learned projections','Attention = softmax(QKᵀ/√d)V','Scaling keeps softmax gradients informative','Each token weighs the relevant context'],
+    ['Several attention heads run in parallel','Different heads learn different relationships','Outputs are concatenated and projected','Heads specialize in syntax and coreference'],
+    ['Attention alone is permutation invariant','Sinusoidal encodings add absolute position','Learned and rotary encodings are common','Relative position helps long contexts'],
+    ['Encoder and decoder stacks contain repeated blocks','Residual paths stabilize deep stacks','Feed-forward layers transform each token','Layer normalization smooths training'],
+    ['Self-attention costs O(n²) in sequence length','Sparse and sliding-window attention reduce cost','FlashAttention optimizes memory access','KV caching speeds up generation']
+  ],
+  [
+    ['Next-token prediction drives most LLMs','Masked modeling reconstructs hidden tokens','Training corpora shape knowledge and bias','Data and compute scale with predictable laws'],
+    ['Loss improves predictably with more compute','Parameters, data and compute must scale together','Emergent abilities appear at larger scales','Diminishing returns shape budget decisions'],
+    ['Zero-shot works from instructions alone','Few-shot examples steer behavior','Example order and wording matter','Prompt sensitivity is a real evaluation risk'],
+    ['Confident false outputs come from pattern completion','Grounding in sources reduces fabrication','Calibration measures confidence reliability','Verification and citations build trust'],
+    ['Context windows cap usable input length','Knowledge is frozen at training time','Reasoning improves with structured prompts','Retrieval and tools extend static knowledge']
+  ],
+  [
+    ['State a role and a clear task','Specify audience, format, tone and length','Add context and constraints','Iterate based on actual outputs'],
+    ['Examples teach the pattern directly','Choose diverse, representative examples','Make the label space explicit','Example order can bias the answer'],
+    ['Ask for intermediate reasoning steps','Step-by-step improves multi-step tasks','Self-consistency samples several paths','Showing work enables verification'],
+    ['JSON schemas make answers machine-readable','Function calling exposes tools to models','Validate outputs before using them','Constrained decoding enforces format'],
+    ['Prompt injection hides instructions in data','Treat external text as data, not commands','Use delimiters and instruction hierarchy','Validate and sandbox tool calls']
+  ],
+  [
+    ['Models cannot access private or recent data','Retrieval grounds answers in trusted sources','It reduces hallucination and adds citations','Freshness becomes a pipeline problem'],
+    ['Chunk documents at semantic boundaries','Dense embeddings enable semantic search','Choose a model suited to your domain','Metadata filters narrow the search space'],
+    ['Exact search is too slow at scale','ANN indexes trade a little recall for speed','HNSW is a popular graph-based index','Filters and hybrid search improve precision'],
+    ['Ingest, chunk, embed and index documents','Retrieve, rerank, augment, then generate','Cite sources so users can verify','Handle no-answer cases explicitly'],
+    ['Retrieval recall measures finding the right chunks','Groundedness checks support for claims','Answer relevance judges usefulness','Track latency and cost end to end']
+  ],
+  [
+    ['Prompting is cheapest; RAG adds fresh knowledge','Fine-tuning shapes style, format and behavior','Combine both approaches for best results','Evaluate before committing to training'],
+    ['LoRA trains small low-rank updates','Adapters add compact trainable layers','QLoRA fine-tunes quantized base models','Base weights stay frozen and reusable'],
+    ['Curate prompt-response demonstration pairs','Consistent formatting matters more than volume','Use a low learning rate to avoid forgetting','Hold out a validation set'],
+    ['Human preferences teach what is helpful','A reward model scores candidate answers','PPO optimizes the policy against that reward','DPO learns directly from preferred pairs'],
+    ['Alignment targets helpful, harmless, honest behavior','Red teaming surfaces failure modes','Refusal behavior needs careful calibration','Monitor regressions after each update']
+  ],
+  [
+    ['Agents perceive, reason, plan and act','Tools extend what the model can do','Memory preserves context across steps','Stop conditions prevent runaway loops'],
+    ['Define clear function schemas','Validate arguments before execution','Return compact, structured results','Handle tool errors gracefully'],
+    ['Interleave reasoning with actions','Decompose goals into smaller tasks','Replan when observations change','Track progress against the goal'],
+    ['Short-term memory holds the current task','Long-term memory stores reusable facts','Vector memory enables semantic recall','Summarize to control context growth'],
+    ['Assign distinct roles to agents','Define communication protocols','Orchestrate with a coordinator','Watch for loops and conflicting goals']
+  ],
+  [
+    ['Different modalities become embeddings','A shared space aligns text and images','Fusion combines signals for decisions','Modality gaps affect transfer'],
+    ['CLIP aligns images and text by contrast','Captioning generates descriptions','Visual QA reasons over image and question','Grounding links words to regions'],
+    ['ASR converts speech into text','TTS generates speech from text','Spectrograms reveal frequency patterns','Noise and accents remain difficult'],
+    ['Sample frames to control cost','Action recognition needs motion cues','Temporal reasoning links events','Long video demands memory strategies'],
+    ['Document AI reads layouts and tables','Robotics fuses camera and sensor data','Accessibility tools describe scenes','Evaluate each modality separately']
+  ],
+  [
+    ['Accuracy misleads on imbalanced data','Precision asks if flags were right','Recall asks if real cases were found','F1 balances the two'],
+    ['PR-AUC suits rare positive classes','Calibration checks confidence reliability','Cost-sensitive eval reflects real stakes','Threshold choice is a business decision'],
+    ['MMLU tests broad knowledge','HumanEval checks code correctness','Training contamination inflates scores','Private eval sets restore trust'],
+    ['Pairwise comparison is easier than absolute scoring','LLM judges scale but carry bias','Rubrics make judgments consistent','Calibrate judges against human labels'],
+    ['Build eval sets from real user tasks','Run evals on every change','Treat regressions as blockers','Monitor quality in production']
+  ],
+  [
+    ['APIs serve online predictions','Batch scoring handles large volumes','Shadow mode compares before cutover','Canary releases limit blast radius'],
+    ['Version code, data and model together','A registry tracks lineage and approvals','Containers make environments reproducible','Always keep a rollback path'],
+    ['Data drift shifts input distributions','Concept drift changes the target relationship','Track performance with delayed labels','Alert on anomalies early'],
+    ['Batching raises throughput','Quantization shrinks models','Caching avoids repeated work','Autoscaling balances cost and latency'],
+    ['GPU time dominates serving cost','Model cascades route easy cases to small models','Prompt caching cuts prefill expense','Profile before optimizing']
+  ],
+  [
+    ['Bias originates in data and design','Group metrics reveal unequal performance','Mitigation happens at data and model stages','Fairness definitions can conflict'],
+    ['PII must be scrubbed before training','Differential privacy adds calibrated noise','Federated learning keeps data local','Governance defines access and retention'],
+    ['Generative models produce convincing fakes','Detection is an arms race','Provenance and watermarking help trace origin','Verify important claims independently'],
+    ['Adversarial inputs exploit weaknesses','Distribution shift breaks assumptions','Stress testing exposes edge cases','Fail safely when uncertain'],
+    ['Model cards document use and limits','Audits create accountability','Regulations vary by region and risk','Assign clear human ownership']
+  ],
+  [
+    ['State space models challenge attention','Mixture-of-experts activates sparse subnetworks','Recurrence is returning in new forms','Efficiency drives architecture choice'],
+    ['Test-time compute trades latency for accuracy','Search and verification extend reasoning','Process rewards credit good steps','Small models can punch above their weight'],
+    ['Protein prediction changed biology','Models accelerate materials discovery','Scientific AI needs physical constraints','Simulation and experiment must align'],
+    ['World models predict action consequences','Sim-to-real transfer narrows the gap','Robots need robust perception and control','Safety is physical, not just digital'],
+    ['General intelligence remains undefined','Benchmarks capture narrow capabilities','Timelines remain deeply uncertain','Capability and responsibility must advance together']
+  ],
+  [
+    ['Read abstracts, then methods and ablations','Identify the claim and the supporting evidence','Check baselines and evaluation setup','Replication separates hype from progress'],
+    ['Start with a falsifiable hypothesis','Compare against strong baselines','Ablate one component at a time','Report uncertainty, not just point estimates'],
+    ['Fix seeds and log full configs','Version datasets and code together','Containerize environments','Document failures as carefully as wins'],
+    ['Lead with the result, then the method','Use visuals that carry evidence','State limitations honestly','Tailor depth to the audience'],
+    ['Ship projects with clear problem statements','Show evaluation, not just demos','Contribute to open source','Write case studies that explain tradeoffs']
+  ]
+];
+
+var GAME_TYPES = ['quiz','match','quiz','quiz','sort','match','sort','quiz','match','quiz','prompt','sort','match','prompt','quiz','match','sort','quiz','quiz','prompt'];
+
+var WORLDS = [], ALL_LEVELS = [];
+var LEVEL_ICONS = ['bulb','book','target','rocket','star','compass','brain','award','shield','flame'];
+var GAME_POOL = window.SYNAPSE_GAME_TYPES || ['quiz','match','quiz','sort','prompt'];
+
+function buildLevel(def, li, title, points, defObj) {
+  var topic = Array.isArray(points) ? points : ['','',''];
+  var core = topic[0] || title;
+  var why = topic[1] || 'This idea is central to the topic.';
+  var practice = topic[2] || ('Practice ' + title.toLowerCase() + ' on a small example.');
+  var principles = defObj && defObj.principles ? defObj.principles : [];
+  var p2 = principles.length ? principles[li % principles.length] : ('Understanding ' + title.toLowerCase() + ' helps you make better design decisions.');
+  var pts = [core, why, p2, practice];
+  return {
+    id: def.id + '-l' + (li + 1),
+    title: title,
+    icon: LEVEL_ICONS[li % LEVEL_ICONS.length],
+    xp: 20 + li * 10,
+    world: def.id,
+    globalIndex: ALL_LEVELS.length,
+    points: pts,
+    deepDive: [
+      { title:'Why it matters', text: why },
+      { title:'In practice', text: practice }
+    ],
+    gameType: GAME_POOL[li % GAME_POOL.length],
+    intro: 'In this lesson you will explore ' + title.toLowerCase() + '. ' + why + ' Work through the key concepts, then test your understanding with the challenge below.',
+    analogy: [
+      'Like learning to ride a bike — practice makes the pattern stick.',
+      'Like a recipe: the ingredients are data and the method is the algorithm.',
+      'Like a map that gets better with every journey.',
+      'Like a muscle that grows stronger with repetition.',
+      'Like a craft mastered through deliberate practice.',
+      'Like a chess opening: structure creates the possibility for skill.',
+      'Like a laboratory experiment: change one thing and observe the result.',
+      'Like a judge weighing evidence before a verdict.',
+      'Like a compass: it does not choose the destination, but it keeps you oriented.',
+      'Like a craftsman’s toolkit: the right tool makes the work possible.'
+    ][li % 10]
+  };
+}
+
+if (window.SYNAPSE_CURRICULUM && window.SYNAPSE_CURRICULUM.length) {
+  var EXT = window.SYNAPSE_CURRICULUM;
+  for (var wi = 0; wi < EXT.length; wi++) {
+    var def = EXT[wi];
+    var world = { id:def.id, name:def.name, icon:def.icon, color:def.color, tier:def.tier, desc:def.desc, badge:def.badge, plan:def.plan || synPlanForIndex(wi), levels:[] };
+    var topics = def.topics || [];
+    for (var li = 0; li < topics.length; li++) {
+      var level = buildLevel(def, li, topics[li][0], [topics[li][1], topics[li][2], topics[li][3]], def);
+      world.levels.push(level);
+      ALL_LEVELS.push(level);
+    }
+    WORLDS.push(world);
+  }
+} else {
+  for (var wi = 0; wi < WORLD_DEFS.length; wi++) {
+    var def = WORLD_DEFS[wi];
+    var world = { id:def.id, name:def.name, icon:def.icon, color:def.color, tier:def.tier, desc:def.desc, badge:def.badge, plan:def.plan || synPlanForIndex(wi), levels:[] };
+    for (var li = 0; li < 5; li++) {
+      var level = buildLevel(def, li, LESSON_TITLES[wi][li], LESSON_POINTS[wi][li], def);
+      world.levels.push(level);
+      ALL_LEVELS.push(level);
+    }
+    WORLDS.push(world);
+  }
+}
+
+/* ---------- Achievements / ranks ---------- */
+var BADGES = window.SYNAPSE_BADGES || [];
+var RANKS = [
+  { min:0, name:'Newcomer' }, { min:300, name:'Explorer' }, { min:800, name:'Learner' },
+  { min:1600, name:'Practitioner' }, { min:3000, name:'Builder' }, { min:5000, name:'Engineer' },
+  { min:8000, name:'Architect' }, { min:12000, name:'Scientist' }, { min:18000, name:'Visionary' }
+];
+function levelInfo() {
+  var xp = state.xp, name = RANKS[0].name, num = 1;
+  for (var i = 0; i < RANKS.length; i++) { if (xp >= RANKS[i].min) { name = RANKS[i].name; num = i + 1; } }
+  return { name: name, number: num };
+}
+function completedCount() { var n = 0; for (var k in state.completed) n++; return n; }
+function isUnlocked(idx) { return idx === 0 || !!state.completed[ALL_LEVELS[idx - 1].id]; }
+function nextLevel() {
+  for (var i = 0; i < ALL_LEVELS.length; i++) {
+    var lv = ALL_LEVELS[i];
+    var w = WORLDS.filter(function (x) { return x.id === lv.world; })[0];
+    if (!state.completed[lv.id] && canAccessWorld(w)) return lv;
+  }
+  return ALL_LEVELS[0];
+}
+function nextLessonAfter(lv) {
+  if (!lv) return nextLevel();
+  var wi = WORLDS.findIndex(function (x) { return x.id === lv.world; });
+  var w = WORLDS[wi];
+  if (w) {
+    for (var k = 0; k < w.levels.length; k++) {
+      if (w.levels[k].id === lv.id) {
+        for (var n = k + 1; n < w.levels.length; n++) {
+          if (!state.completed[w.levels[n].id]) return w.levels[n];
+        }
+        break;
+      }
+    }
+  }
+  for (var j = wi + 1; j < WORLDS.length; j++) {
+    var nw = WORLDS[j];
+    if (!canAccessWorld(nw)) continue;
+    for (var m = 0; m < nw.levels.length; m++) {
+      if (!state.completed[nw.levels[m].id]) return nw.levels[m];
+    }
+  }
+  return null;
+}
+function isPro() { return state.plan === 'pro' || state.plan === 'master'; }
+function synPlanForIndex(i) { return i < 40 ? 'free' : i < 75 ? 'pro' : 'master'; }
+var PLAN_RANK = { free:0, pro:1, master:2 };
+var PLAN_NAMES = { free:'Free', pro:'Pro', master:'Master' };
+function canAccessPlan(p) { return (PLAN_RANK[p] == null ? 0 : PLAN_RANK[p]) <= (PLAN_RANK[state.plan] == null ? 0 : PLAN_RANK[state.plan]); }
+function worldPlan(w) { return w && w.plan ? w.plan : 'free'; }
+function canAccessWorld(w) { return canAccessPlan(worldPlan(w)); }
+function planChip(p) { return '<span class="plan-chip plan-' + p + '">' + (PLAN_NAMES[p] || 'Free') + '</span>'; }
+function showUpgradeModal(p) {
+  var name = PLAN_NAMES[p] || 'Pro';
+  openModal('<h2>' + name + ' plan required</h2><p>This content is included in the ' + name + ' plan. Upgrade to unlock it, or explore the paths available on your current plan.</p><div class="check-list" style="text-align:left"><div class="check-item"><span class="cm">✓</span>Full ' + name + ' curriculum</div><div class="check-item"><span class="cm">✓</span>Plan-specific badges</div><div class="check-item"><span class="cm">✓</span>Certification paths</div></div><div class="modal-actions"><button class="btn btn-primary" id="upgradeView">View plans</button><button class="btn btn-ghost" id="upgradeClose">Maybe later</button></div>');
+  $('#upgradeView').onclick = function () { closeModal(); navigate('pricing'); };
+  $('#upgradeClose').onclick = closeModal;
+}
+
+/* ---------- Auth ---------- */
+function showAuth() {
+  $('#authScreen').classList.remove('hidden');
+  $('#appScreen').classList.add('hidden');
+}
+function showApp() {
+  $('#authScreen').classList.add('hidden');
+  $('#appScreen').classList.remove('hidden');
+  renderHUD(); renderWorldNav(); renderHome();
+}
+function switchAuthTab(tab) {
+  $$('.auth-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
+  $('#loginForm').classList.toggle('hidden', tab !== 'login');
+  $('#signupForm').classList.toggle('hidden', tab !== 'signup');
+  $('#authTitle').textContent = tab === 'login' ? 'Welcome back' : 'Start your journey';
+  $('#authSub').textContent = tab === 'login' ? 'Sign in to continue your learning journey.' : 'Create a free account to track your progress.';
+  $('#loginError').textContent = ''; $('#signupError').textContent = '';
+}
+
+/* ---------- Navigation ---------- */
+function navigate(view) {
+  $$('.view').forEach(function (v) { v.classList.remove('active'); });
+  var el = $('#view-' + view); if (el) el.classList.add('active');
+  $$('.nav-link').forEach(function (b) { b.classList.toggle('active', b.dataset.nav === view || (view === 'lesson' && b.dataset.nav === 'home')); });
+  var labels = { home: 'Overview', profile: 'Profile', achievements: 'Achievements', certs: 'Certifications', pricing: 'Plans', lesson: 'Lesson' };
+  $('#crumbCurrent').textContent = labels[view] || view;
+  window.scrollTo(0, 0);
+  $('#sidebar').classList.remove('open');
+  if (view === 'profile') renderProfile();
+  if (view === 'achievements') renderAchievements();
+  if (view === 'certs') renderCerts();
+  if (view === 'pricing') renderPricing();
+}
+
+/* ---------- HUD & nav ---------- */
+function renderHUD() {
+  var u = currentUser();
+  var info = levelInfo();
+  $('#hudXp').textContent = state.xp;
+  $('#hudLevel').textContent = info.number;
+  $('#hudStreak').textContent = state.streak;
+  $('#topAvatar').textContent = state.avatar;
+  $('#sideAvatar').textContent = state.avatar;
+  $('#sideName').textContent = state.name;
+  $('#sidePlan').textContent = state.plan.charAt(0).toUpperCase() + state.plan.slice(1) + ' plan';
+  var nx = nextLevel();
+  var nw = WORLDS.filter(function (w) { return w.id === nx.world; })[0];
+  $('#continueTitle').textContent = nw.name + ' · ' + nx.title;
+  var done = completedCount(), total = ALL_LEVELS.length, pct = Math.round(done / total * 100);
+  $('#overallFill').style.width = pct + '%';
+  $('#overallPct').textContent = pct + '%';
+  $('#heroDone').textContent = done;
+  $('#heroTotal').textContent = ALL_LEVELS.length;
+  $('#heroWorlds').textContent = WORLDS.length;
+}
+function renderWorldNav() {
+  var h = '';
+  WORLDS.forEach(function (w) {
+    var done = w.levels.filter(function (l) { return state.completed[l.id]; }).length;
+    var ok = canAccessWorld(w);
+    h += '<button class="world-nav-item' + (ok ? '' : ' locked') + '" data-world="' + w.id + '"><span class="wn-dot" style="color:' + w.color + ';background:' + w.color + '"></span><span class="wn-name">' + esc(w.name) + '</span><span class="wn-count">' + (ok ? done + '/' + w.levels.length : ic('safety','ico-sm')) + '</span></button>';
+  });
+  $('#worldNav').innerHTML = h;
+  $$('.world-nav-item').forEach(function (b) {
+    b.addEventListener('click', function () {
+      navigate('home');
+      var el = $('#worldGrid').querySelector('[data-wid="' + b.dataset.world + '"]');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+}
+
+/* ---------- Home ---------- */
+var worldQuery = '';
+var FEATURED_TRACKS = [
+  { icon:'agent', title:'Agentic AI Foundations', sub:'10 lessons · planning, memory, evaluation', world:'agents', color:'#c9956b' },
+  { icon:'agent', title:'Agentic AI Tool Use', sub:'10 lessons · APIs, code, security', world:'tool-use', color:'#a488b8' },
+  { icon:'award', title:'Agentic AI Practitioner', sub:'Certification path · 8 worlds', cert:'agentic-ai', color:'#d6a854' }
+];
+function renderTrackStrip() {
+  var root = $('#trackStrip');
+  if (!root) return;
+  root.innerHTML = '<div class="track-label"><span class="pulse-dot"></span> Featured track · Agentic AI</div><div class="track-list">' +
+    FEATURED_TRACKS.map(function (t) {
+      return '<button class="track-card" data-world="' + (t.world || '') + '" data-cert="' + (t.cert || '') + '" style="--tc:' + t.color + '">' +
+        '<span class="track-ico">' + ic(t.icon, 'ico-lg') + '</span><span class="track-copy"><b>' + esc(t.title) + '</b><small>' + esc(t.sub) + '</small></span><span class="track-arrow">→</span></button>';
+    }).join('') + '</div>';
+  $$('.track-card', root).forEach(function (b) {
+    b.onclick = function () {
+      if (b.dataset.world) { openWorld(b.dataset.world); return; }
+      if (b.dataset.cert) {
+        navigate('certs');
+        var cb = $('[data-cert="' + b.dataset.cert + '"]');
+        if (cb) cb.click();
+      }
+    };
+  });
+}
+function matchesWorldQuery(w, q) {
+  if (!q) return true;
+  var hay = (w.name + ' ' + w.desc + ' ' + w.levels.map(function (l) { return l.title; }).join(' ')).toLowerCase();
+  return hay.indexOf(q) >= 0;
+}
+function renderHome() {
+  renderTrackStrip();
+  var q = (worldQuery || '').trim().toLowerCase();
+  var list = WORLDS.filter(function (w) { return matchesWorldQuery(w, q); });
+  var sub = $('#journeySub');
+  if (sub) sub.textContent = q ? list.length + ' of ' + WORLDS.length + ' worlds match “' + worldQuery.trim() + '”' : 'Choose a world to begin your journey.';
+  var h = '';
+  list.forEach(function (w) {
+    var done = w.levels.filter(function (l) { return state.completed[l.id]; }).length;
+    var pct = Math.round(done / w.levels.length * 100);
+    var ok = canAccessWorld(w);
+    var plan = worldPlan(w);
+    h += '<article class="world-card' + (ok ? '' : ' locked') + '" data-wid="' + w.id + '" style="--wc:' + w.color + '">';
+    h += '<div class="wc-top"><div class="wc-icon">' + ic(w.icon, 'ico-lg') + '</div><div class="wc-tags">' + planChip(plan) + '<span class="wc-tier">' + w.tier + '</span></div></div>';
+    h += '<h3 class="wc-title">' + esc(w.name) + '</h3>';
+    h += '<p class="wc-desc">' + esc(w.desc) + '</p>';
+    h += '<div class="wc-meta"><span>' + ic('book','ico-sm') + ' ' + w.levels.length + ' lessons</span><span>' + ic('bolt','ico-sm') + ' ' + (100 + w.levels.length * 10) + ' XP</span></div>';
+    h += '<div class="wc-progress"><i style="width:' + pct + '%"></i></div>';
+    h += '<div class="wc-foot"><span class="wc-status' + (done === w.levels.length ? ' done' : '') + '">' + (ok ? (done === w.levels.length ? '✓ Completed' : done + ' of ' + w.levels.length + ' lessons') : ic('safety','ico-sm') + ' ' + PLAN_NAMES[plan] + ' plan') + '</span><span class="wc-open">' + (ok ? 'Explore →' : 'Upgrade →') + '</span></div>';
+    h += '</article>';
+  });
+  if (!h) h = '<div class="empty-state">' + ic('rag','ico-lg') + '<b>No worlds found</b><span>Try “agentic”, “LLM”, “vision” or “safety”.</span></div>';
+  $('#worldGrid').innerHTML = h;
+  $$('.world-card').forEach(function (c) {
+    c.addEventListener('click', function () { openWorld(c.dataset.wid); });
+  });
+  renderHUD();
+}
+
+function openWorld(wid) {
+  var w = WORLDS.filter(function (x) { return x.id === wid; })[0];
+  if (!w) return;
+  if (!canAccessWorld(w)) { showUpgradeModal(worldPlan(w)); return; }
+  var target = w.levels.filter(function (l) { return !state.completed[l.id]; })[0] || w.levels[0];
+  openLesson(target.id);
+}
+
+/* ---------- Lesson ---------- */
+function openLesson(id) {
+  var lv = ALL_LEVELS.filter(function (l) { return l.id === id; })[0];
+  if (!lv) return;
+  var w = WORLDS.filter(function (x) { return x.id === lv.world; })[0];
+  if (w && !canAccessWorld(w)) { showUpgradeModal(worldPlan(w)); return; }
+  $('#crumbParent').textContent = w.name;
+  $('#crumbCurrent').textContent = lv.title;
+  var pts = lv.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('');
+  var h = '<div class="lesson-head"><div class="lesson-head-icon">' + ic(lv.icon, 'ico-lg') + '</div><div><h2>' + esc(lv.title) + '</h2><p>' + esc(w.name) + ' · ' + w.tier + ' · +' + lv.xp + ' XP</p></div></div>';
+  h += '<div class="panel"><div class="panel-head"><span>▶</span> Video lesson <span class="video-quality">HD · narrated · captioned</span></div>';
+  h += '<div class="video-player">' +
+       '<div class="video-stage" id="videoStage"></div>' +
+       '<div class="video-captions" id="videoCaptions"></div>' +
+       '<div class="video-controls">' +
+       '<button id="vPlay" title="Play / pause">▶</button>' +
+       '<button id="vPrev" title="Previous scene">⏮</button>' +
+       '<button id="vNext" title="Next scene">⏭</button>' +
+       '<div class="video-progress" id="vProgress" title="Seek"><i id="vFill"></i></div>' +
+       '<span class="time" id="vTime">0:00 / 0:00</span>' +
+       '<button id="vVoice" title="Toggle narration">🔊</button>' +
+       '<button id="vSpeed" class="wide" title="Playback speed">1×</button>' +
+       '<button id="vPdf" class="wide pdf" title="Download PDF summary">PDF ↓</button>' +
+       '</div>' +
+       '<div class="transcript-panel" id="transcriptPanel">' +
+       '<div class="transcript-head"><b>Transcript</b><span><button id="copyTranscript">Copy</button><button id="downloadTranscript">Download PDF</button></span></div>' +
+       '<div class="transcript-list" id="transcriptList"></div>' +
+       '</div>' +
+       '</div></div>';
+  h += '<div class="panel"><div class="panel-head"><span>✦</span> Course notes</div>';
+  h += '<p class="lesson-lead">' + esc(lv.intro) + '</p>';
+  h += '<ul class="point-list">' + pts + '</ul>';
+  h += '<div class="analogy-box"><b>Think of it this way:</b> ' + esc(lv.analogy) + '</div>';
+  if (lv.deepDive && lv.deepDive.length) {
+    lv.deepDive.forEach(function (d) { h += '<details class="deep"><summary>' + esc(d.title) + '</summary><p>' + esc(d.text) + '</p></details>'; });
+  } else {
+    h += '<details class="deep"><summary>Deep dive — explore the details</summary><p>' + esc(lv.points[0]) + ' ' + esc(lv.points[1]) + ' These ideas connect directly to how modern AI systems are designed and deployed in practice.</p></details>';
+  }
+  h += '</div>';
+  h += '<div class="tip-bar"><span class="tip-ico">💡</span><span><b>Tip:</b> Read the notes carefully, then test yourself with the challenge below.</span></div>';
+  h += '<div class="panel"><div class="panel-head"><span>🎯</span> Knowledge check</div><div id="gameMount"></div></div>';
+  $('#lessonContent').innerHTML = h;
+  navigate('lesson');
+  startVideo(lv);
+  startGame(lv);
+}
+
+/* ---------- Video player ---------- */
+var videoTimer = null;
+var synthVoices = [];
+if ('speechSynthesis' in window) {
+  synthVoices = window.speechSynthesis.getVoices() || [];
+  window.speechSynthesis.onvoiceschanged = function () { synthVoices = window.speechSynthesis.getVoices() || []; };
+}
+
+function pickVoice() {
+  var prefer = ['en-US','en-GB','en-AU','en-CA','en'];
+  for (var p = 0; p < prefer.length; p++) {
+    for (var i = 0; i < synthVoices.length; i++) {
+      if (synthVoices[i].lang && synthVoices[i].lang.toLowerCase().indexOf(prefer[p].toLowerCase()) === 0) return synthVoices[i];
+    }
+  }
+  return null;
+}
+
+function fmtTime(ms) {
+  var s = Math.floor(ms / 1000);
+  return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+}
+
+function buildStoryboard(lv) {
+  var p = lv.points || [];
+  var dd = (lv.deepDive && lv.deepDive[0]) || { title:'Deep dive', text:(p[0] || '') + ' ' + (p[1] || '') };
+  var raw = [
+    { kicker:'01 · Introduction', title:lv.title, text:lv.intro, art:'network', icon:'✦' },
+    { kicker:'02 · Core concept', title:p[0] || 'Core idea', text:(p[1] || '') + ' ' + (p[2] || ''), art:'flow', icon:'◇' },
+    { kicker:'03 · In practice', title:p[2] || 'Applied example', text:(p[3] || '') + ' ' + (lv.analogy || ''), art:'cells', icon:'▦' },
+    { kicker:'04 · Deep dive', title:dd.title, text:dd.text, art:'orbit', icon:'◎' },
+    { kicker:'05 · Recap', title:'Key takeaways', text:'Remember: ' + p.join('. ') + '.', art:'book', icon:'❯' }
+  ];
+  var elapsed = 0;
+  return raw.map(function (s) {
+    var words = (s.text || '').split(/\s+/).length;
+    var dur = Math.max(4800, Math.min(14000, words * 360 + 2200));
+    var scene = { kicker:s.kicker, title:s.title, text:s.text, art:s.art, icon:s.icon, duration:dur, start:elapsed };
+    elapsed += dur;
+    return scene;
+  });
+}
+
+function videoVisualMarkup(type) {
+  if (type === 'flow') {
+    return '<svg viewBox="0 0 460 200">' +
+      '<path class="vline" data-draw d="M40 100H420"/>' +
+      '<circle class="vnode" cx="40" cy="100" r="8"/><circle class="vnode" cx="420" cy="100" r="8"/>' +
+      '<g data-move><rect class="vchip" x="-26" y="-16" width="52" height="32" rx="8"/><text class="vchip-text" x="0" y="5">IDEA</text></g>' +
+      '<text class="vlabel" x="40" y="140">INPUT</text><text class="vlabel" x="420" y="140">OUTPUT</text></svg>';
+  }
+  if (type === 'cells') {
+    var cells = '';
+    for (var r = 0; r < 3; r++) {
+      for (var c = 0; c < 7; c++) {
+        cells += '<rect class="vcell" data-cell x="' + (60 + c * 49) + '" y="' + (42 + r * 46) + '" width="38" height="32" rx="6"/>';
+      }
+    }
+    return '<svg viewBox="0 0 460 200">' + cells + '<path class="vline" data-draw d="M40 176H420"/></svg>';
+  }
+  if (type === 'orbit') {
+    return '<svg viewBox="0 0 460 200">' +
+      '<g data-ring><circle class="vorbit" cx="230" cy="100" r="70"/><circle class="vorbit" cx="230" cy="100" r="48"/></g>' +
+      '<circle class="vcore" cx="230" cy="100" r="26"/><circle class="vdot" cx="230" cy="30" r="7" data-orbitdot/>' +
+      '<path class="vline" data-draw d="M230 100L300 60M230 100L300 140M230 100L160 100"/></svg>';
+  }
+  if (type === 'book') {
+    return '<svg viewBox="0 0 460 200">' +
+      '<path class="vbook" d="M230 132C198 110 152 104 105 110L105 158C152 152 198 158 230 176Z"/>' +
+      '<path class="vbook" d="M230 132C262 110 308 104 355 110L355 158C308 152 262 158 230 176Z"/>' +
+      '<path class="vline" data-draw d="M230 96V132"/>' +
+      '<g class="vsparks" data-sparks><circle cx="150" cy="78" r="5"/><circle cx="310" cy="78" r="5"/><circle cx="230" cy="56" r="6"/></g></svg>';
+  }
+  return '<svg viewBox="0 0 460 200">' +
+    '<path class="vline" data-draw d="M50 55C130 45 160 105 230 100M50 150C130 160 160 105 230 100"/>' +
+    '<path class="vline" data-draw d="M230 100C300 90 330 55 410 45M230 100C300 110 330 155 410 160"/>' +
+    '<circle class="vnode" cx="50" cy="55" r="7"/><circle class="vnode" cx="50" cy="150" r="7"/>' +
+    '<circle class="vnode" cx="230" cy="100" r="10"/><circle class="vnode" cx="410" cy="45" r="7"/><circle class="vnode" cx="410" cy="160" r="7"/>' +
+    '<circle class="vcore" cx="230" cy="100" r="30"/><circle class="vdot" cx="410" cy="45" r="6" data-dot/></svg>';
+}
+
+function applyVisualProgress(box, scene, p) {
+  var draws = box.querySelectorAll('[data-draw]');
+  for (var i = 0; i < draws.length; i++) {
+    var d = draws[i];
+    var len = d.getTotalLength ? d.getTotalLength() : 300;
+    d.style.strokeDasharray = len;
+    d.style.strokeDashoffset = len * (1 - Math.min(1, p * 1.3));
+  }
+  var dot = box.querySelector('[data-dot]');
+  if (dot && draws.length && draws[0].getPointAtLength) {
+    var pt = draws[0].getPointAtLength(draws[0].getTotalLength() * p);
+    dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+  }
+  var mover = box.querySelector('[data-move]');
+  if (mover) mover.setAttribute('transform', 'translate(' + (40 + p * 380) + ',100)');
+  var ring = box.querySelector('[data-ring]');
+  if (ring) ring.setAttribute('transform', 'rotate(' + p * 180 + ' 230 100)');
+  var od = box.querySelector('[data-orbitdot]');
+  if (od) {
+    var a = p * Math.PI * 2;
+    od.setAttribute('cx', 230 + Math.cos(a) * 70);
+    od.setAttribute('cy', 100 + Math.sin(a) * 70);
+  }
+  var cells = box.querySelectorAll('[data-cell]');
+  for (var c = 0; c < cells.length; c++) {
+    var on = (p * cells.length) > c;
+    cells[c].style.opacity = on ? (.28 + .72 * ((c % 3) + 1) / 3) : .08;
+  }
+  var sparks = box.querySelectorAll('[data-sparks] circle');
+  for (var s = 0; s < sparks.length; s++) sparks[s].style.opacity = .25 + .75 * Math.abs(Math.sin(p * Math.PI * 2 + s));
+}
+
+/* Minimal dependency-free PDF writer */
+function pdfSafe(s) {
+  return String(s == null ? '' : s)
+    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[—–]/g, '-')
+    .replace(/→/g, '->').replace(/[✓✔]/g, '*').replace(/⊃/g, '>')
+    .replace(/[^\x20-\x7E]/g, '');
+}
+function pdfEsc(s) { return pdfSafe(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'); }
+function wrapText(text, max) {
+  var words = pdfSafe(text).split(/\s+/), lines = [], line = '';
+  for (var i = 0; i < words.length; i++) {
+    if ((line + ' ' + words[i]).trim().length > max) { if (line) lines.push(line); line = words[i]; }
+    else line = (line ? line + ' ' : '') + words[i];
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function downloadLessonPDF(lv, scenes, w) {
+  var lines = [];
+  function add(text, size) { lines.push({ text: text, size: size || 9 }); }
+  function blank() { lines.push({ text: '', size: 9 }); }
+  add('SYNAPSE  /  LESSON SUMMARY', 15);
+  add(lv.title, 13);
+  add(w.name + '  |  ' + w.tier + '  |  +' + lv.xp + ' XP  |  ' + new Date().toLocaleDateString(), 9);
+  blank();
+  add('OVERVIEW', 11);
+  wrapText(lv.intro, 94).forEach(function (l) { add(l); });
+  blank();
+  add('KEY POINTS', 11);
+  (lv.points || []).forEach(function (pt, i) { wrapText((i + 1) + '. ' + pt, 92).forEach(function (l) { add(l); }); });
+  if (lv.deepDive && lv.deepDive.length) {
+    blank();
+    add('DEEP DIVE', 11);
+    lv.deepDive.forEach(function (d) { add(d.title.toUpperCase(), 9); wrapText(d.text, 92).forEach(function (l) { add(l); }); });
+  }
+  blank();
+  add('FULL TRANSCRIPT', 11);
+  (scenes || []).forEach(function (s) {
+    add('[' + fmtTime(s.start) + '] ' + s.kicker + ' - ' + pdfSafe(s.title), 9);
+    wrapText(s.text, 92).forEach(function (l) { add('   ' + l); });
+  });
+  blank();
+  add('Learn AI through practice.  |  Synapse Academy', 8);
+
+  var perPage = 58, pages = [];
+  for (var i = 0; i < lines.length; i += perPage) pages.push(lines.slice(i, i + perPage));
+  var objects = [], kids = [];
+  for (var pi = 0; pi < pages.length; pi++) {
+    var pageNum = 4 + pi * 2, contentNum = pageNum + 1;
+    kids.push(pageNum + ' 0 R');
+    objects[pageNum] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + contentNum + ' 0 R >>';
+    var stream = 'BT\n/F1 10 Tf\n48 800 Td\n11 TL\n';
+    pages[pi].forEach(function (ln) {
+      if (ln.text === '') { stream += 'T*\n'; return; }
+      stream += '/F1 ' + ln.size + ' Tf\n(' + pdfEsc(ln.text) + ') Tj\nT*\n';
+    });
+    stream += 'ET\n';
+    objects[contentNum] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream';
+  }
+  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objects[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>';
+  objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+
+  var pdf = '%PDF-1.4\n', offsets = [0];
+  for (var oi = 1; oi < objects.length; oi++) {
+    offsets[oi] = pdf.length;
+    pdf += oi + ' 0 obj\n' + objects[oi] + '\nendobj\n';
+  }
+  var xref = pdf.length;
+  pdf += 'xref\n0 ' + objects.length + '\n0000000000 65535 f \n';
+  for (var xi = 1; xi < objects.length; xi++) pdf += ('0000000000' + offsets[xi]).slice(-10) + ' 00000 n \n';
+  pdf += 'trailer\n<< /Size ' + objects.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+
+  var blob = new Blob([pdf], { type: 'application/pdf' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'Synapse-' + lv.id + '-summary.pdf';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
+var videoTimer = null;
+var videoToken = 0;
+var speechDelayTimer = null;
+
+function startVideo(lv) {
+  var w = WORLDS.filter(function (x) { return x.id === lv.world; })[0];
+  var scenes = buildStoryboard(lv);
+  var total = scenes[scenes.length - 1].start + scenes[scenes.length - 1].duration;
+  var i = 0, sceneElapsed = 0, playing = true, voiceOn = true, speed = 1;
+  var speaking = false, narrationDone = false, utteranceStarted = false, lastTick = Date.now();
+  var currentUtterance = null;
+  var myToken = ++videoToken;
+
+  var stage = $('#videoStage'), captions = $('#videoCaptions');
+  var fill = $('#vFill'), timeEl = $('#vTime'), playBtn = $('#vPlay'), voiceBtn = $('#vVoice'), speedBtn = $('#vSpeed');
+
+  function valid() { return myToken === videoToken; }
+  function fmtTimeLocal(ms) { return fmtTime(ms); }
+  function sceneIndexAt(ms) {
+    for (var s = scenes.length - 1; s >= 0; s--) if (ms >= scenes[s].start) return s;
+    return 0;
+  }
+  function renderTranscript() {
+    var root = $('#transcriptList');
+    if (!root) return;
+    root.innerHTML = scenes.map(function (s, si) {
+      return '<button class="transcript-line' + (si === i ? ' active' : '') + '" data-scene="' + si + '">' +
+        '<span class="tl-time">' + fmtTimeLocal(s.start) + '</span>' +
+        '<span class="tl-copy"><b>' + esc(s.kicker.replace(/^\d+ · /, '')) + '</b>' + esc(s.text) + '</span></button>';
+    }).join('');
+    Array.prototype.forEach.call(root.querySelectorAll('.transcript-line'), function (b) {
+      b.onclick = function () { var si = parseInt(b.dataset.scene, 10); seek(scenes[si].start); };
+    });
+  }
+  function buildStage(scene) {
+    stage.innerHTML = '<div class="scene-top"><span class="scene-kicker">' + esc(scene.kicker) + '</span><span class="scene-index">' + (i + 1) + ' / ' + scenes.length + '</span></div>' +
+      '<div class="viz">' + videoVisualMarkup(scene.art) + '</div>' +
+      '<h3 class="scene-title">' + esc(scene.title) + '</h3><div class="scene-icon">' + esc(scene.icon) + '</div>';
+    captions.innerHTML = '<span class="cap-dot"></span>' + esc(scene.text);
+    Array.prototype.forEach.call($('#transcriptList').querySelectorAll('.transcript-line'), function (b, bi) {
+      b.classList.toggle('active', bi === i);
+    });
+  }
+  function updateProgress() {
+    var scene = scenes[i];
+    var p = Math.min(1, sceneElapsed / scene.duration);
+    if (speaking && !narrationDone) p = Math.min(p, 0.92);
+    applyVisualProgress(stage, scene, p);
+    var shown = scene.start + Math.min(sceneElapsed, scene.duration);
+    fill.style.width = (shown / total * 100) + '%';
+    timeEl.textContent = fmtTimeLocal(shown) + ' / ' + fmtTimeLocal(total);
+    playBtn.textContent = playing ? '❚❚' : '▶';
+    voiceBtn.textContent = voiceOn ? '🔊' : '🔇';
+    speedBtn.textContent = speed + '×';
+  }
+  function speakCurrent() {
+    if (!valid()) return;
+    clearTimeout(speechDelayTimer);
+    currentUtterance = null;
+    speaking = false;
+    narrationDone = false;
+    utteranceStarted = false;
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    if (!voiceOn || !('speechSynthesis' in window)) { narrationDone = true; return; }
+
+    var u = new SpeechSynthesisUtterance(scenes[i].title + '. ' + scenes[i].text);
+    var v = pickVoice();
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : 'en-US';
+    u.rate = speed; u.pitch = 1; u.volume = 1;
+    currentUtterance = u;
+    speaking = true;
+    u.onend = function () {
+      if (!valid() || currentUtterance !== u) return;
+      speaking = false;
+      narrationDone = true;
+      if (playing) advance();
+    };
+    u.onerror = function () {
+      if (!valid() || currentUtterance !== u) return;
+      speaking = false;
+      narrationDone = true;
+    };
+    speechDelayTimer = setTimeout(function () {
+      if (!valid() || currentUtterance !== u || !playing || !voiceOn) return;
+      try { window.speechSynthesis.speak(u); utteranceStarted = true; }
+      catch (e) { speaking = false; narrationDone = true; }
+    }, 80);
+  }
+  function enterScene(next) {
+    i = Math.max(0, Math.min(scenes.length - 1, next));
+    sceneElapsed = 0;
+    lastTick = Date.now();
+    buildStage(scenes[i]);
+    speakCurrent();
+    updateProgress();
+  }
+  function advance() {
+    if (i < scenes.length - 1) { enterScene(i + 1); return; }
+    playing = false;
+    speaking = false;
+    narrationDone = true;
+    sceneElapsed = scenes[i].duration;
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    updateProgress();
+  }
+  function seek(ms) {
+    ms = Math.max(0, Math.min(scenes[i].duration * 2, ms));
+    var ni = sceneIndexAt(ms);
+    if (ni !== i) enterScene(ni);
+    sceneElapsed = Math.max(0, ms - scenes[ni].start);
+    speakCurrent();
+    updateProgress();
+  }
+  function tick() {
+    if (!playing) return;
+    var now = Date.now();
+    var dt = Math.min(500, now - lastTick);
+    lastTick = now;
+    sceneElapsed += dt * speed;
+    var scene = scenes[i];
+    if (narrationDone && sceneElapsed >= scene.duration) { advance(); return; }
+    if (speaking && !narrationDone && sceneElapsed > scene.duration * 3) { advance(); return; }
+    updateProgress();
+  }
+
+  clearInterval(videoTimer);
+  clearTimeout(speechDelayTimer);
+  renderTranscript();
+  enterScene(0);
+  videoTimer = setInterval(tick, 50);
+
+  playBtn.onclick = function () {
+    if (playing) {
+      playing = false;
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.pause(); }
+        catch (e) { try { window.speechSynthesis.cancel(); } catch (e2) {} speaking = false; }
+      }
+    } else {
+      playing = true;
+      lastTick = Date.now();
+      if (voiceOn && speaking && utteranceStarted && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.resume(); }
+        catch (e) { speakCurrent(); }
+      } else if (voiceOn) speakCurrent();
+    }
+    updateProgress();
+  };
+  $('#vPrev').onclick = function () { enterScene(i - 1); };
+  $('#vNext').onclick = function () { enterScene(i + 1); };
+  $('#vProgress').onclick = function (e) {
+    var r = this.getBoundingClientRect();
+    var frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    var target = frac * total;
+    var ni = sceneIndexAt(target);
+    seek(scenes[ni].start + (target - scenes[ni].start));
+  };
+  voiceBtn.onclick = function () {
+    voiceOn = !voiceOn;
+    if (!voiceOn) {
+      if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+      speaking = false; narrationDone = true;
+    } else speakCurrent();
+    updateProgress();
+  };
+  speedBtn.onclick = function () {
+    speed = speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : speed === 1.5 ? 0.85 : 1;
+    if (voiceOn) speakCurrent();
+    updateProgress();
+  };
+  $('#vPdf').onclick = function () { downloadLessonPDF(lv, scenes, w); toast('PDF summary downloaded.'); };
+  $('#downloadTranscript').onclick = function () { downloadLessonPDF(lv, scenes, w); toast('PDF summary downloaded.'); };
+  $('#copyTranscript').onclick = function () {
+    var text = scenes.map(function (s) { return '[' + fmtTimeLocal(s.start) + '] ' + s.title + '\n' + s.text; }).join('\n\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Transcript copied.'); });
+    else toast('Clipboard unavailable.');
+  };
+}
+function stopVideo() {
+  videoToken++;
+  clearInterval(videoTimer);
+  clearTimeout(speechDelayTimer);
+  if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+}
+
+/* ---------- Games ---------- */
+function startGame(lv) {
+  var mount = $('#gameMount');
+  if (lv.gameType === 'quiz') renderQuiz(lv, mount);
+  else if (lv.gameType === 'match') renderMatch(lv, mount);
+  else if (lv.gameType === 'prompt') renderPrompt(lv, mount);
+  else renderQuiz(lv, mount);
+}
+
+function renderQuiz(lv, mount) {
+  var pool = lv.points;
+  var qs = [];
+  for (var i = 0; i < 4; i++) {
+    var correct = pool[i % pool.length];
+    var wrong = [pool[(i + 1) % pool.length], pool[(i + 2) % pool.length], pool[(i + 3) % pool.length]];
+    var opts = [correct, wrong[0], wrong[1], wrong[2]];
+    // shuffle deterministically
+    var order = [(i * 3) % 4, (i * 3 + 1) % 4, (i * 3 + 2) % 4, (i * 3 + 3) % 4];
+    var arr = order.map(function (o) { return opts[o]; });
+    var ans = order.indexOf(0);
+    qs.push({ q: 'Which statement best describes: ' + lv.title.toLowerCase() + '?', opts: arr, ans: ans });
+  }
+  var idx = 0, correct = 0;
+  function draw() {
+    var q = qs[idx];
+    var h = '<div class="quiz-meta"><span>Question ' + (idx + 1) + ' of ' + qs.length + '</span><span>' + correct + ' correct</span></div>';
+    h += '<div class="qbar"><i style="width:' + (idx / qs.length * 100) + '%"></i></div>';
+    h += '<div class="question">' + esc(q.q) + '</div><div class="options">';
+    q.opts.forEach(function (o, i) { h += '<button class="option" data-i="' + i + '"><span class="ok">' + 'ABCD'[i] + '</span>' + esc(o) + '</button>'; });
+    h += '</div>';
+    mount.innerHTML = h;
+    $$('.option', mount).forEach(function (b) {
+      b.onclick = function () {
+        var pick = parseInt(this.dataset.i);
+        $$('.option', mount).forEach(function (o) { o.disabled = true; });
+        if (pick === q.ans) { correct++; this.classList.add('correct'); }
+        else { this.classList.add('wrong'); $$('.option', mount)[q.ans].classList.add('correct'); }
+        var ex = '<div class="explain"><b>Explanation:</b> ' + esc(q.opts[q.ans]) + '</div><div class="game-next"><button class="btn btn-primary" id="nextQ">' + (idx === qs.length - 1 ? 'Finish →' : 'Next question →') + '</button></div>';
+        mount.insertAdjacentHTML('beforeend', ex);
+        $('#nextQ').onclick = function () {
+          idx++;
+          if (idx >= qs.length) finishLesson(lv, correct);
+          else draw();
+        };
+      };
+    });
+  }
+  draw();
+}
+
+function renderMatch(lv, mount) {
+  var items = lv.points.slice(0, 4);
+  var shuffled = items.slice().reverse();
+  var h = '<div class="quiz-meta"><span>Match the related ideas</span><span>4 pairs</span></div><div class="match-grid"><div class="match-col" id="matchLeft">';
+  items.forEach(function (t, i) { h += '<button class="match-item" data-side="l" data-i="' + i + '">' + esc(t) + '</button>'; });
+  h += '</div><div class="match-col" id="matchRight">';
+  shuffled.forEach(function (t, i) { h += '<button class="match-item" data-side="r" data-i="' + (3 - i) + '">' + esc(t) + '</button>'; });
+  h += '</div></div>';
+  mount.innerHTML = h;
+  var sel = null, matched = 0;
+  $$('.match-item', mount).forEach(function (b) {
+    b.onclick = function () {
+      if (this.classList.contains('matched')) return;
+      if (!sel) { sel = this; this.classList.add('sel'); return; }
+      if (sel.dataset.side === this.dataset.side) { sel.classList.remove('sel'); sel = this; this.classList.add('sel'); return; }
+      if (sel.dataset.i === this.dataset.i) {
+        sel.classList.remove('sel'); sel.classList.add('matched'); this.classList.add('matched');
+        matched++; sel = null;
+        if (matched === 4) finishLesson(lv, 4);
+      } else {
+        sel.classList.remove('sel'); sel = null;
+        toast('Not quite — try another pair.');
+      }
+    };
+  });
+}
+
+function renderPrompt(lv, mount) {
+  var h = '<div class="quiz-meta"><span>Write a great prompt</span><span>Practical exercise</span></div>';
+  h += '<p class="lesson-lead">' + esc('Scenario: Explain ' + lv.title.toLowerCase() + ' to a curious beginner in a short, friendly paragraph.') + '</p>';
+  h += '<textarea class="prompt-box" id="promptBox" placeholder="Write your prompt here..."></textarea>';
+  h += '<div class="check-list" id="promptChecks">';
+  var checks = [
+    { word: 'explain', hint: 'Ask the AI to explain something' },
+    { word: 'beginner', hint: 'Mention the audience (a beginner)' },
+    { word: 'short', hint: 'Ask for a short response' },
+    { word: 'friendly', hint: 'Specify a friendly tone' }
+  ];
+  checks.forEach(function (c) { h += '<div class="check-item" data-word="' + c.word + '"><span class="cm">○</span>' + esc(c.hint) + '</div>'; });
+  h += '</div><div class="game-next"><button class="btn btn-primary" id="checkPrompt">Check prompt →</button></div>';
+  mount.innerHTML = h;
+  $('#checkPrompt').onclick = function () {
+    var txt = $('#promptBox').value.toLowerCase();
+    var hits = 0;
+    $$('.check-item', mount).forEach(function (c) {
+      var ok = txt.indexOf(c.dataset.word) >= 0;
+      c.classList.toggle('hit', ok);
+      $('.cm', c).textContent = ok ? '✓' : '○';
+      if (ok) hits++;
+    });
+    if (hits === 4) finishLesson(lv, 4);
+    else toast(hits + '/4 elements included — refine your prompt.');
+  };
+}
+
+function showCompletionModal(lv, stars, score, earned, revisit) {
+  stopVideo();
+  var nx = nextLessonAfter(lv);
+  var nextWorld = nx ? WORLDS.filter(function (x) { return x.id === nx.world; })[0] : null;
+  var h = '<div class="completion">';
+  h += '<div class="completion-icon">' + ic('trophy','ico-lg') + '</div>';
+  h += '<h2>' + (revisit ? 'Already completed' : 'Lesson complete!') + '</h2>';
+  h += '<p>' + esc(lv.title) + '</p>';
+  h += '<div class="stars-big">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>';
+  if (!revisit) h += '<div class="reward-row"><span class="reward-pill">+ ' + lv.xp + ' XP</span><span class="reward-pill">' + score + '/4 correct</span></div>';
+  if (earned && earned.length) h += '<div class="reward-row"><span class="reward-pill badge">🏅 ' + earned.join(' · ') + '</span></div>';
+  h += '<div class="completion-next">';
+  if (nx) {
+    h += '<span class="completion-next-label">Up next</span>';
+    h += '<button class="btn btn-primary btn-block" id="cmNext">' + esc(nx.title) + ' →</button>';
+    if (nextWorld) h += '<small>' + esc(nextWorld.name) + '</small>';
+  } else {
+    h += '<span class="completion-next-label">Course complete</span>';
+    h += '<button class="btn btn-primary btn-block" id="cmHome">Back to learning path</button>';
+  }
+  h += '</div>';
+  h += '<div class="modal-actions"><button class="btn btn-ghost" id="cmReplay">Replay lesson</button><button class="btn btn-ghost" id="cmPath">Learning path</button></div>';
+  h += '</div>';
+  openModal(h);
+  if ($('#cmNext')) $('#cmNext').onclick = function () { closeModal(); if (nx) openLesson(nx.id); };
+  if ($('#cmHome')) $('#cmHome').onclick = function () { closeModal(); renderHome(); navigate('home'); };
+  $('#cmPath').onclick = function () { closeModal(); renderHome(); navigate('home'); };
+  $('#cmReplay').onclick = function () { closeModal(); openLesson(lv.id); };
+}
+
+function finishLesson(lv, score) {
+  if (state.completed[lv.id]) { showCompletionModal(lv, 3, 0, [], true); return; }
+  var stars = score >= 4 ? 3 : score >= 3 ? 2 : 1;
+  state.completed[lv.id] = { stars: stars, xp: lv.xp, accuracy: Math.round(score / 4 * 100) };
+  state.xp += lv.xp;
+  var earned = [];
+  var done = completedCount();
+  function worldComplete(wid) {
+    var tw = WORLDS.filter(function (x) { return x.id === wid; })[0];
+    return !!tw && tw.levels.every(function (l) { return state.completed[l.id]; });
+  }
+  var currentWorldComplete = worldComplete(lv.world);
+  function eligible(b) {
+    var r = b.rule || {};
+    if (r.type === 'manual') return false;
+    if (r.type === 'lesson' || r.type === 'start') return done >= (r.value || 1);
+    if (r.type === 'xp') return state.xp >= (r.value || 0);
+    if (r.type === 'score') return score >= (r.value || 4);
+    if (r.type === 'world') return worldComplete(r.world);
+    if (r.type === 'anyWorld') return WORLDS.some(function (x) { return worldComplete(x.id); });
+    if (r.type === 'plan') return canAccessPlan(r.value || 'free');
+    return false;
+  }
+  function add(id) {
+    var b = BADGES.filter(function (x) { return x.id === id; })[0];
+    if (!b || !canAccessPlan(b.plan || 'free') || !eligible(b) || state.badges.indexOf(id) >= 0) return;
+    state.badges.push(id);
+    earned.push(b.name);
+  }
+  BADGES.forEach(function (b) { if (b.rule && b.rule.type !== 'manual') add(b.id); });
+  saveState(); renderHUD(); renderWorldNav();
+  var h = '<div class="result-panel"><div class="res-ico">🎉</div><h2>Lesson complete!</h2><p>You finished <b>' + esc(lv.title) + '</b>.</p>';
+  h += '<div class="stars-big">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>';
+  h += '<div class="reward-row"><span class="reward-pill">+ ' + lv.xp + ' XP</span><span class="reward-pill">' + score + '/4 correct</span></div>';
+  if (earned.length) h += '<div class="reward-row"><span class="reward-pill badge">🏅 ' + earned.join(' · ') + '</span></div>';
+  h += '<div class="game-next" style="justify-content:center"><button class="btn btn-primary" id="toNext">Continue →</button><button class="btn btn-ghost" id="toHome">Back to path</button></div></div>';
+  $('#gameMount').innerHTML = h;
+  stopVideo();
+  $('#toNext').onclick = function () { var nx = nextLessonAfter(lv); if (nx) openLesson(nx.id); else { renderHome(); navigate('home'); } };
+  $('#toHome').onclick = function () { renderHome(); navigate('home'); };
+  earned.forEach(function (n) { toast('Badge unlocked: ' + n, true); });
+  showCompletionModal(lv, stars, score, earned, false);
+}
+
+/* ---------- Profile / Achievements / Pricing ---------- */
+function renderProfile() {
+  var u = currentUser(), info = levelInfo();
+  var done = completedCount(), total = ALL_LEVELS.length;
+  var h = '<div class="page-head"><h2>Your profile</h2><p>Track your progress and personalize your experience.</p></div>';
+  h += '<div class="profile-hero"><div class="profile-avatar">' + state.avatar + '</div><div><h3>' + esc(state.name) + '</h3><div class="profile-rank">🎖 ' + info.name + ' · Level ' + info.number + '</div><p style="color:var(--muted);font-size:12.5px;margin-top:6px">' + (u ? esc(u.email) : 'Guest learner') + ' · ' + state.plan.charAt(0).toUpperCase() + state.plan.slice(1) + ' plan</p><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" id="editProfile">Edit profile</button><button class="btn btn-sm btn-ghost" id="authAction">' + (u ? 'Sign out' : 'Sign in') + '</button><button class="btn btn-sm btn-ghost" id="certBtn">Certificate</button></div></div></div>';
+  h += '<div class="stat-grid"><div class="stat-tile"><div class="n">' + state.xp + '</div><div class="l">Total XP</div></div><div class="stat-tile"><div class="n">' + done + '/' + total + '</div><div class="l">Lessons</div></div><div class="stat-tile"><div class="n">' + state.badges.length + '</div><div class="l">Badges</div></div><div class="stat-tile"><div class="n">' + state.streak + '🔥</div><div class="l">Streak</div></div></div>';
+  h += '<div class="panel"><div class="panel-head">' + ic('foundation','ico-sm') + ' Accent color <span id="themeName" style="margin-left:auto;color:var(--muted);font-weight:500;letter-spacing:0;text-transform:none">' + (THEMES[state.accent] || THEMES.gold).name + '</span></div>';
+  h += '<div class="theme-grid">';
+  THEME_IDS.forEach(function (id) {
+    var t = THEMES[id];
+    h += '<button class="theme-option' + (state.accent === id ? ' sel' : '') + '" data-accent="' + id + '" title="' + t.name + '"><span class="theme-dot" style="background:' + t.swatch + '"></span><span>' + t.name + '</span></button>';
+  });
+  h += '</div>';
+  h += '<div class="panel-head" style="margin-top:24px">' + ic('star','ico-sm') + ' Profile frame</div><div class="perk-row">';
+  var frames = [['none', 'None'], ['silver', 'Silver'], ['gold', 'Gold'], ['crown', 'Crown']];
+  frames.forEach(function (f) { var locked = (f[0] === 'silver' || f[0] === 'gold') && !isPro() || (f[0] === 'crown' && state.plan !== 'master'); h += '<button class="frame-opt' + (state.frame === f[0] ? ' sel' : '') + (locked ? ' locked' : '') + '" data-frame="' + f[0] + '">' + f[1] + (locked ? ' ' + ic('safety','ico-sm') : '') + '</button>'; });
+  h += '</div></div>';
+  $('#profileContent').innerHTML = h;
+  $$('.theme-option', $('#profileContent')).forEach(function (b) { b.onclick = function () { state.accent = this.dataset.accent; saveState(); applyAccent(); renderProfile(); }; });
+  $$('.frame-opt', $('#profileContent')).forEach(function (b) { b.onclick = function () { if (this.classList.contains('locked')) { toast('Upgrade to unlock this frame.'); return; } state.frame = this.dataset.frame; saveState(); renderProfile(); }; });
+  $('#editProfile').onclick = showProfileModal;
+  $('#authAction').onclick = function () {
+    if (!currentUser()) { showAuth(); return; }
+    supaLogout().then(function () { showAuth(); toast('Signed out.'); });
+  };
+  $('#certBtn').onclick = showCertificate;
+}
+
+function renderAchievements() {
+  var h = '<div class="page-head"><h2>Achievements</h2><p>Earn badges as you progress through your AI journey.</p></div>';
+  h += '<div class="stat-grid" style="grid-template-columns:repeat(3,1fr)"><div class="stat-tile"><div class="n">' + state.badges.length + '/' + BADGES.length + '</div><div class="l">Badges earned</div></div><div class="stat-tile"><div class="n">' + completedCount() + '</div><div class="l">Lessons done</div></div><div class="stat-tile"><div class="n">' + state.xp + '</div><div class="l">Total XP</div></div></div>';
+  h += '<div class="badge-grid">';
+  BADGES.forEach(function (b) {
+    var e = state.badges.indexOf(b.id) >= 0;
+    var allowed = canAccessPlan(b.plan || 'free');
+    h += '<div class="badge-tile ' + (e ? 'earned' : 'locked') + (allowed ? '' : ' plan-locked') + '"><div class="bi">' + (e ? ic(b.icon) : ic('safety')) + '</div><h4>' + esc(b.name) + '</h4><small>' + esc(b.desc) + '</small><div class="badge-plan">' + planChip(b.plan || 'free') + '</div></div>';
+  });
+  h += '</div>';
+  $('#achievementsContent').innerHTML = h;
+}
+
+var PLANS = [
+  { id: 'free', name: 'Free', price: '$0', period: '/forever', icon: 'foundation', desc: 'A complete foundation in AI, open to everyone.', features: ['40 worlds · 400 lessons', '40 free badges', '3 certification paths', 'Progress tracking', 'Community access'] },
+  { id: 'pro', name: 'Pro', price: '$19', period: '/month', icon: 'award', desc: 'Specialized paths for builders and practitioners.', features: ['Everything in Free', '35 Pro worlds · 350 lessons', '35 Pro badges', '5 certification paths', 'All accent colors & frames'], featured: true },
+  { id: 'master', name: 'Master', price: '$39', period: '/month', icon: 'trophy', desc: 'The complete academy for serious experts.', features: ['Everything in Pro', '25 Master worlds · 250 lessons', '25 Master badges', '4 advanced certifications', '1-on-1 mentorship'] }
+];
+function renderCerts() {
+  var certs = window.SYNAPSE_CERTS || [];
+  var h = '<div class="page-head"><h2>Certification paths</h2><p>Structured routes through the curriculum, aligned to industry certifications.</p></div>';
+  h += '<div class="cert-grid">';
+  certs.forEach(function (c) {
+    var total = 0, done = 0;
+    c.worlds.forEach(function (wid) {
+      var w = WORLDS.filter(function (x) { return x.id === wid; })[0];
+      if (!w) return;
+      total += w.levels.length;
+      w.levels.forEach(function (l) { if (state.completed[l.id]) done++; });
+    });
+    var pct = total ? Math.round(done / total * 100) : 0;
+    var certOk = canAccessPlan(c.plan || 'free');
+    h += '<article class="cert-card' + (certOk ? '' : ' locked') + '" style="--cc:' + c.color + '">';
+    h += '<div class="cert-head"><div class="cert-code">' + esc(c.code) + '</div><span class="cert-level">' + planChip(c.plan || 'free') + '</span></div>';
+    h += '<h3>' + esc(c.name) + '</h3>';
+    h += '<p class="cert-audience">' + esc(c.audience) + '</p>';
+    h += '<p class="cert-desc">' + esc(c.desc) + '</p>';
+    h += '<div class="cert-meta"><span>' + c.worlds.length + ' worlds</span><span>' + done + '/' + total + ' lessons</span></div>';
+    h += '<div class="cert-progress"><i style="width:' + pct + '%"></i></div>';
+    h += '<div class="cert-foot"><span>' + pct + '% complete</span><button class="btn btn-sm btn-ghost" data-cert="' + c.id + '">' + (!certOk ? 'Upgrade →' : pct === 100 ? 'Review path →' : 'View path →') + '</button></div>';
+    h += '</article>';
+  });
+  h += '</div>';
+  $('#certsContent').innerHTML = h;
+  $$('[data-cert]', $('#certsContent')).forEach(function (b) {
+    b.onclick = function () {
+      var c = certs.filter(function (x) { return x.id === b.dataset.cert; })[0];
+      if (!c) return;
+      if (!canAccessPlan(c.plan || 'free')) { showUpgradeModal(c.plan || 'free'); return; }
+      var wh = '<h2>' + esc(c.code) + ' path</h2><p>' + esc(c.name) + '</p><div class="cert-path-list">';
+      c.worlds.forEach(function (wid, i) {
+        var w = WORLDS.filter(function (x) { return x.id === wid; })[0];
+        if (!w) return;
+        var d = w.levels.filter(function (l) { return state.completed[l.id]; }).length;
+        wh += '<button class="cert-path-item" data-world="' + wid + '"><span class="cp-num">' + (i + 1) + '</span>' + ic(w.icon, 'ico-sm') + '<span class="cp-name">' + esc(w.name) + '</span><span class="cp-count">' + d + '/' + w.levels.length + '</span></button>';
+      });
+      wh += '</div><div class="modal-actions"><button class="btn btn-primary" id="certClose">Close</button></div>';
+      openModal(wh);
+      $$('.cert-path-item').forEach(function (it) {
+        it.onclick = function () {
+          closeModal();
+          navigate('home');
+          renderHome();
+          var el = document.getElementById('world-' + it.dataset.world);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+      });
+      $('#certClose').onclick = closeModal;
+    };
+  });
+}
+
+function renderPricing() {
+  var h = '<div class="page-head"><h2>Choose your plan</h2><p>Start free. Upgrade when you want more.</p></div><div class="plan-grid">';
+  PLANS.forEach(function (p) {
+    h += '<div class="plan-card' + (p.featured ? ' featured' : '') + '"><div class="plan-icon">' + ic(p.icon, 'ico-lg') + '</div><div class="plan-name">' + p.name + '</div><div class="plan-price">' + p.price + '<small>' + p.period + '</small></div><p class="plan-desc">' + p.desc + '</p><ul class="plan-features">';
+    p.features.forEach(function (f) { h += '<li>' + esc(f) + '</li>'; });
+    h += '</ul><button class="btn ' + (p.featured ? 'btn-primary' : 'btn-ghost') + ' btn-block" data-plan="' + p.id + '">' + (state.plan === p.id ? 'Current plan' : 'Choose ' + p.name) + '</button></div>';
+  });
+  h += '</div>';
+  $('#pricingContent').innerHTML = h;
+  $$('[data-plan]', $('#pricingContent')).forEach(function (b) {
+    b.onclick = function () {
+      if (!currentUser()) { toast('Create an account or sign in first.'); showAuth(); return; }
+      var p = PLANS.filter(function (x) { return x.id === b.dataset.plan; })[0];
+      state.plan = p.id;
+      BADGES.forEach(function (b) {
+        if (b.rule && b.rule.type === 'plan' && canAccessPlan(b.rule.value) && state.badges.indexOf(b.id) < 0) state.badges.push(b.id);
+      });
+      saveState(); renderHUD(); renderWorldNav(); renderHome(); renderPricing();
+      toast('✓ ' + p.name + ' plan activated!');
+    };
+  });
+}
+
+/* ---------- Modals ---------- */
+function openModal(html) {
+  $('#modalRoot').innerHTML = '<div class="modal-overlay"><div class="modal">' + html + '</div></div>';
+  $('.modal-overlay').onclick = function (e) { if (e.target === this) closeModal(); };
+}
+function closeModal() { $('#modalRoot').innerHTML = ''; }
+function showHowModal() {
+  openModal('<h2>How Synapse works</h2><p>Learn AI through a proven cycle of reading, practicing and applying.</p><div class="check-list" style="text-align:left"><div class="check-item"><span class="cm">1</span>Read a short, focused lesson</div><div class="check-item"><span class="cm">2</span>Watch the visual explanation</div><div class="check-item"><span class="cm">3</span>Test yourself with a challenge</div><div class="check-item"><span class="cm">4</span>Earn XP, badges and rank up</div><div class="check-item"><span class="cm">5</span>Unlock the next lesson and worlds</div></div><div class="modal-actions"><button class="btn btn-primary" id="howOk">Let\'s go →</button></div>');
+  $('#howOk').onclick = closeModal;
+}
+function showProfileModal() {
+  var emojis = ['🧑‍🚀','🦊','🐼','🤖','🦁','🐙','👾','🐸','👤','🧠','🚀','💡'];
+  var h = '<h2>Edit profile</h2><p>Choose your display name and avatar.</p><input id="nameInput" maxlength="18" value="' + esc(state.name) + '" /><div class="avatar-picker">';
+  emojis.forEach(function (e) { h += '<div class="avatar-opt' + (state.avatar === e ? ' sel' : '') + '" data-av="' + e + '">' + e + '</div>'; });
+  h += '</div><div class="modal-actions"><button class="btn btn-primary" id="saveProfile">Save changes</button><button class="btn btn-ghost" id="cancelProfile">Cancel</button></div>';
+  openModal(h);
+  var av = state.avatar;
+  $$('.avatar-opt').forEach(function (b) { b.onclick = function () { av = b.dataset.av; $$('.avatar-opt').forEach(function (x) { x.classList.remove('sel'); }); b.classList.add('sel'); }; });
+  $('#cancelProfile').onclick = closeModal;
+  $('#saveProfile').onclick = function () { state.name = $('#nameInput').value.trim() || 'Explorer'; state.avatar = av; saveState(); renderHUD(); renderProfile(); closeModal(); toast('Profile updated!'); };
+}
+function showCertificate() {
+  if (!isPro()) { toast('Upgrade to Pro or Master to print a certificate.'); navigate('pricing'); return; }
+  var u = currentUser();
+  openModal('<div class="cert-box"><div class="ci">🏆</div><h2>Certificate of Completion</h2><p>This certifies that</p><div class="cert-name">' + esc(state.name) + '</div><p>is progressing through the Synapse AI Academy with the rank of <b>' + levelInfo().name + '</b>, having completed <b>' + completedCount() + '</b> lessons and earned <b>' + state.xp + ' XP</b>.</p><p style="margin-top:16px;font-size:11px;color:var(--muted)">Synapse · ' + (u ? esc(u.email) : 'Guest') + ' · ' + new Date().toLocaleDateString() + '</p></div><div class="modal-actions"><button class="btn btn-primary" id="printCert">🖨 Print</button><button class="btn btn-ghost" id="closeCert">Close</button></div>');
+  $('#printCert').onclick = function () { window.print(); };
+  $('#closeCert').onclick = closeModal;
+}
+
+/* ---------- Theme engine ---------- */
+var THEMES = {
+  gold:    { name:'Gold',    accent:'#d6a854', bright:'#f0cd82', deep:'#a67c2e', swatch:'#d6a854' },
+  copper:  { name:'Copper',  accent:'#c98a5e', bright:'#e6b184', deep:'#a26a42', swatch:'#c98a5e' },
+  sage:    { name:'Sage',    accent:'#8fae87', bright:'#bcd0b5', deep:'#6a8c62', swatch:'#8fae87' },
+  mauve:   { name:'Mauve',   accent:'#b891a8', bright:'#dcc0d0', deep:'#916f88', swatch:'#b891a8' },
+  ocean:   { name:'Ocean',   accent:'#5b9bd5', bright:'#9cc8ec', deep:'#3d74a8', swatch:'#5b9bd5' },
+  emerald: { name:'Emerald', accent:'#4fa887', bright:'#83d1b4', deep:'#347a60', swatch:'#4fa887' },
+  crimson: { name:'Crimson', accent:'#cc6b6b', bright:'#ee9d9d', deep:'#a34a4a', swatch:'#cc6b6b' },
+  amber:   { name:'Amber',   accent:'#e0a444', bright:'#f5c87a', deep:'#b47d28', swatch:'#e0a444' },
+  slate:   { name:'Slate',   accent:'#8fa4b8', bright:'#bfd0de', deep:'#6a8199', swatch:'#8fa4b8' },
+  violet:  { name:'Violet',  accent:'#9b7fc4', bright:'#c8b2e6', deep:'#75599e', swatch:'#9b7fc4' }
+};
+
+function hexToRgb(hex) {
+  var h = hex.replace('#','');
+  return parseInt(h.substring(0,2),16) + ',' + parseInt(h.substring(2,4),16) + ',' + parseInt(h.substring(4,6),16);
+}
+
+function applyAccent() {
+  var t = THEMES[state.accent] || THEMES.gold;
+  var root = document.documentElement;
+  root.style.setProperty('--accent', t.accent);
+  root.style.setProperty('--accent-bright', t.bright);
+  root.style.setProperty('--accent-deep', t.deep);
+  root.style.setProperty('--accent-rgb', hexToRgb(t.accent));
+  root.style.setProperty('--accent-deep-rgb', hexToRgb(t.deep));
+  root.style.setProperty('--grad', 'linear-gradient(120deg, ' + t.deep + ' 0%, ' + t.bright + ' 50%, ' + t.deep + ' 100%)');
+  root.style.setProperty('--grad-soft', 'linear-gradient(120deg, rgba(' + hexToRgb(t.accent) + ',.14), rgba(' + hexToRgb(t.accent) + ',.05))');
+  // update swatch selection and label if present
+  $$('.theme-option').forEach(function (b) { b.classList.toggle('sel', (b.dataset.accent || b.dataset.theme) === state.accent); });
+  var lbl = $('#themeName');
+  if (lbl) lbl.textContent = t.name;
+}
+
+function openThemePicker() {
+  var h = '<h2>Appearance</h2><p>Choose an accent color and light or dark mode.</p>';
+  h += '<div class="theme-section-title">Accent color</div><div class="theme-grid">';
+  THEME_IDS.forEach(function (id) {
+    var t = THEMES[id];
+    h += '<button class="theme-option' + (state.accent === id ? ' sel' : '') + '" data-theme="' + id + '">';
+    h += '<span class="theme-dot" style="background:' + t.swatch + '"></span><span>' + t.name + '</span></button>';
+  });
+  h += '</div>';
+  h += '<div class="theme-section-title" style="margin-top:24px">Mode</div><div class="mode-row">';
+  h += '<button class="mode-opt' + (!document.body.classList.contains('light') ? ' sel' : '') + '" data-mode="dark">' + ic('foundation','ico-sm') + ' Dark</button>';
+  h += '<button class="mode-opt' + (document.body.classList.contains('light') ? ' sel' : '') + '" data-mode="light">' + ic('star','ico-sm') + ' Light</button>';
+  h += '</div>';
+  h += '<div class="modal-actions"><button class="btn btn-primary" id="themeDone">Done</button></div>';
+  openModal(h);
+  $$('.theme-option').forEach(function (b) {
+    b.onclick = function () {
+      state.accent = b.dataset.theme; saveState(); applyAccent();
+      $$('.theme-option').forEach(function (x) { x.classList.remove('sel'); });
+      b.classList.add('sel');
+    };
+  });
+  $$('.mode-opt').forEach(function (b) {
+    b.onclick = function () {
+      var light = b.dataset.mode === 'light';
+      document.body.classList.toggle('light', light);
+      try { localStorage.setItem('synapse_theme', light ? 'light' : 'dark'); } catch (e) {}
+      $$('.mode-opt').forEach(function (x) { x.classList.remove('sel'); });
+      b.classList.add('sel');
+      updateThemeBtnIcon();
+    };
+  });
+  $('#themeDone').onclick = function () { closeModal(); renderProfile(); };
+}
+
+function updateThemeBtnIcon() {
+  var btn = $('#themeBtn');
+  if (!btn) return;
+  var light = document.body.classList.contains('light');
+  btn.innerHTML = light
+    ? '<svg class="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg>'
+    : '<svg class="ico-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
+}
+
+/* ---------- Hero canvas ---------- */
+function initCanvas() {
+  var c = $('#heroCanvas'); if (!c) return;
+  var ctx = c.getContext('2d');
+  var pts = [], w, h;
+  function resize() { w = c.width = c.offsetWidth; h = c.height = c.offsetHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+  for (var i = 0; i < 40; i++) pts.push({ x: Math.random(), y: Math.random(), vx: (Math.random() - .5) * .0006, vy: (Math.random() - .5) * .0006 });
+  function loop() {
+    ctx.clearRect(0, 0, w, h);
+    pts.forEach(function (p) { p.x += p.vx; p.y += p.vy; if (p.x < 0 || p.x > 1) p.vx *= -1; if (p.y < 0 || p.y > 1) p.vy *= -1; });
+    for (var i = 0; i < pts.length; i++) {
+      for (var j = i + 1; j < pts.length; j++) {
+        var dx = (pts[i].x - pts[j].x) * w, dy = (pts[i].y - pts[j].y) * h;
+        var d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 110) { ctx.strokeStyle = 'rgba(214,168,84,' + (1 - d / 110) * .18 + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pts[i].x * w, pts[i].y * h); ctx.lineTo(pts[j].x * w, pts[j].y * h); ctx.stroke(); }
+      }
+      ctx.fillStyle = 'rgba(214,168,84,.5)'; ctx.beginPath(); ctx.arc(pts[i].x * w, pts[i].y * h, 1.6, 0, 6.28); ctx.fill();
+    }
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+/* ---------- Init ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  $$('.auth-tab').forEach(function (b) { b.onclick = function () { switchAuthTab(b.dataset.tab); }; });
+  $('#loginForm').onsubmit = function (e) {
+    e.preventDefault();
+    var err = $('#loginError'), btn = $('#loginForm button[type="submit"]');
+    err.textContent = '';
+    if (!supaConfigured()) { err.textContent = 'Supabase is not configured in config.js.'; return; }
+    var email = $('#loginEmail').value.trim(), pass = $('#loginPass').value;
+    if (!email || !pass) { err.textContent = 'Enter your email and password.'; return; }
+    btn.disabled = true; btn.textContent = 'Signing in…';
+    supaLogin(email, pass).then(function () {
+      showApp(); toast('Welcome back!');
+    }).catch(function (ex) {
+      err.textContent = ex.message || 'Sign in failed.';
+    }).then(function () {
+      btn.disabled = false; btn.innerHTML = 'Sign in <span class="btn-arrow">→</span>';
+    });
+  };
+  $('#signupForm').onsubmit = function (e) {
+    e.preventDefault();
+    var err = $('#signupError'), btn = $('#signupForm button[type="submit"]');
+    err.textContent = '';
+    if (!supaConfigured()) { err.textContent = 'Supabase is not configured in config.js.'; return; }
+    var name = $('#signupName').value.trim(), email = $('#signupEmail').value.trim(), pass = $('#signupPass').value;
+    if (!name || !email || !pass) { err.textContent = 'Please fill in all fields.'; return; }
+    if (pass.length < 6) { err.textContent = 'Password must be at least 6 characters.'; return; }
+    btn.disabled = true; btn.textContent = 'Creating account…';
+    supaSignup(email, pass, name).then(function (r) {
+      if (r.needsConfirmation) {
+        switchAuthTab('login');
+        $('#loginError').textContent = 'Account created. Check your email to confirm it, then sign in.';
+      } else { showApp(); toast('Account created! Welcome to Synapse.'); }
+    }).catch(function (ex) {
+      err.textContent = ex.message || 'Signup failed.';
+    }).then(function () {
+      btn.disabled = false; btn.innerHTML = 'Create account <span class="btn-arrow">→</span>';
+    });
+  };
+
+  // App navigation
+  $$('.nav-link').forEach(function (b) { b.onclick = function () { navigate(b.dataset.nav); }; });
+  $('#brandHome').onclick = function (e) { e.preventDefault(); navigate('home'); renderHome(); };
+  $('#worldSearch').oninput = function () { worldQuery = this.value; renderHome(); };
+  $('#heroContinue').onclick = function () { var n = nextLevel(); if (n) openLesson(n.id); };
+  $('#sideContinue').onclick = function () { var n = nextLevel(); if (n) openLesson(n.id); };
+  $('#howBtn').onclick = showHowModal;
+  $('#lessonBack').onclick = function () { stopVideo(); renderHome(); navigate('home'); };
+  $('#menuToggle').onclick = function () { $('#sidebar').classList.add('open'); };
+  $('#sidebarClose').onclick = function () { $('#sidebar').classList.remove('open'); };
+  $('#topAvatar').onclick = function () { navigate('profile'); };
+  $('#userMenuBtn').onclick = function () { navigate('profile'); };
+  $('#themeBtn').onclick = openThemePicker;
+  try { if (localStorage.getItem('synapse_theme') === 'light') { document.body.classList.add('light'); } } catch (e) {}
+  updateThemeBtnIcon();
+
+  applyAccent();
+  initCanvas();
+  $('#authWorlds').textContent = WORLDS.length;
+  $('#authLevels').textContent = ALL_LEVELS.length;
+  $('#authBadges').textContent = BADGES.length;
+
+  if (!supaConfigured()) {
+    writeSession(null);
+    showAuth();
+    var note = $('#authNote');
+    if (note) {
+      note.textContent = 'Supabase is not configured yet. Add your project URL and anon key in config.js to create an account.';
+      note.classList.add('error');
+    }
+    return;
+  }
+  if (currentUser()) {
+    loadRemoteProgress().then(function () {
+      stateReady = true;
+      showApp();
+    }).catch(function (ex) {
+      showAuth();
+      $('#loginError').textContent = 'Could not load your account: ' + (ex.message || 'please try again.');
+    });
+  } else showAuth();
+});

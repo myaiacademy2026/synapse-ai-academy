@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="synGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff6b4a"/>
+      <stop offset="100%" stop-color="#8b7cf6"/>
+    </linearGradient>
+  </defs>
+  <circle cx="24" cy="23" r="13" fill="#1a182c" fill-opacity=".92"/>
+  <g fill="none" stroke="url(#synGrad)" stroke-width="2.4" stroke-linecap="round">
+    <path d="M24 23 L17 16 M17 16 L13 14 M17 16 L13 19 M24 23 L31 16 M31 16 L35 14 M31 16 L35 19"/>
+  </g>
+  <g fill="url(#synGrad)">
+    <circle cx="13" cy="14" r="2"/><circle cx="13" cy="19" r="2"/>
+    <circle cx="35" cy="14" r="2"/><circle cx="35" cy="19" r="2"/>
+  </g>
+  <circle cx="19" cy="23" r="3.2" fill="url(#synGrad)"/>
+  <circle cx="29" cy="23" r="3.2" fill="url(#synGrad)"/>
+  <circle cx="19" cy="23" r="1" fill="#fff"/>
+  <circle cx="29" cy="23" r="1" fill="#fff"/>
+  <circle cx="24" cy="23" r="1.6" fill="#fbbf24"/>
+</svg>

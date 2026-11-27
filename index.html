@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Synapse — Learn AI by Practice</title>
+<meta name="description" content="Synapse is a professional AI academy. Master artificial intelligence from foundations to production through hands-on, interactive lessons." />
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=seal2" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css?v=supa3" />
+</head>
+<body>
+
+<!-- ============ ICON SPRITE ============ -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-foundation" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5M3 17l9 5 9-5"/></symbol>
+  <symbol id="i-math" viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/><path d="M8 20h8"/></symbol>
+  <symbol id="i-neural" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><circle cx="12" cy="12" r="2.5"/><path d="M7 11.3 10 12M7 12.7 10 12M14 11 17.2 6M14 13l3.2 5"/></symbol>
+  <symbol id="i-ml" viewBox="0 0 24 24"><path d="M4 20h16M6 16l4-5 3 3 5-8"/><path d="M15 6h3v3"/></symbol>
+  <symbol id="i-deep" viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="8" rx="1.5"/><path d="M4 10h4M4 14h4M16 10h4M16 14h4M10 4v4M14 4v4M10 16v4M14 16v4"/></symbol>
+  <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
+  <symbol id="i-vision" viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-language" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-transformer" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 7 9 5 9-5M3 12v5l9 5 9-5v-5M12 12v10"/></symbol>
+  <symbol id="i-llm" viewBox="0 0 24 24"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="M4 18h9M4 21h6"/></symbol>
+  <symbol id="i-prompt" viewBox="0 0 24 24"><path d="M4 20 15 9M14 4l6 6M18 3l1-1M4 4h3M5.5 2.5v3"/></symbol>
+  <symbol id="i-rag" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5M8 11h6M11 8v6"/></symbol>
+  <symbol id="i-tuning" viewBox="0 0 24 24"><path d="M4 7h7M15 7h5M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="10" rx="2.5"/><path d="M12 4v4M4 12H2M22 12h-2M9.5 12.5h.01M14.5 12.5h.01M9 16h6"/></symbol>
+  <symbol id="i-multimodal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></symbol>
+  <symbol id="i-evaluation" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14"/><path d="m5 7-3 6h6L5 7Zm14 0-3 6h6l-3-6ZM7 21h10"/></symbol>
+  <symbol id="i-mlops" viewBox="0 0 24 24"><path d="M12 2c4 2 6 6 6 10l-3 4H9l-3-4c0-4 2-8 6-10Z"/><path d="m9 16-3 5 4-2m6-3 3 5-4-2"/><circle cx="12" cy="9" r="1.5"/></symbol>
+  <symbol id="i-safety" viewBox="0 0 24 24"><path d="M12 2 4 5v7c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-frontiers" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 5.3-5.3 2.2 2.2-5.3 5.3-2.2Z"/></symbol>
+  <symbol id="i-research" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9c-1 2 0 3 2 3h10c2 0 3-1 2-3l-5-9V3M7 15h10"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></symbol>
+  <symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="m9 3 2 5m4-5-2 5M12 11v6"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 2-2 3-3 3 0-3-1-5-3-7-1 3-5 5-5 11 0 4 3 7 7 7Z"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 5.3-5.3 2.2 2.2-5.3 5.3-2.2Z"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0-.4 5A3 3 0 0 0 5 18a3 3 0 0 0 7 .5V5Zm0 0a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 .4 5A3 3 0 0 1 19 18a3 3 0 0 1-7 .5V5Z"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></symbol>
+  <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m9 14-2 8 5-3 5 3-2-8"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3m10-5h3v2a3 3 0 0 1-3 3M12 14v4m-4 3h8"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5h7a3 3 0 0 1 3 3v11a3 3 0 0 0-3-3H4V5Zm16 0h-3a3 3 0 0 0-3 3v11a3 3 0 0 1 3-3h3V5Z"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6m-5 4h4M12 2a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 2Z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v7c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+</svg>
+
+<!-- ============ AUTH GATE ============ -->
+<div id="authScreen" class="auth-screen">
+  <div class="auth-visual">
+    <div class="auth-grid"></div>
+    <div class="auth-orb auth-orb-1"></div>
+    <div class="auth-orb auth-orb-2"></div>
+    <div class="auth-visual-inner">
+      <a class="auth-brand" href="#">
+        <img src="logo.svg?v=seal2" alt="Synapse" class="auth-brand-logo" />
+        <span>Synapse<span class="brand-dot">.</span></span>
+      </a>
+      <div class="auth-eyebrow"><span class="eyebrow-line"></span> THE AI ACADEMY</div>
+      <h1 class="auth-headline">Learn AI<br />by <span class="grad-text">practice.</span></h1>
+      <p class="auth-lead">A structured path from your first neural network to production-grade AI systems. Learn by doing, not by watching.</p>
+      <div class="auth-proof">
+        <div class="proof-item"><div class="proof-num" id="authWorlds">50</div><div class="proof-lbl">Worlds</div></div>
+        <div class="proof-item"><div class="proof-num" id="authLevels">500</div><div class="proof-lbl">Lessons</div></div>
+        <div class="proof-item"><div class="proof-num" id="authBadges">100</div><div class="proof-lbl">Badges</div></div>
+      </div>
+      <div class="auth-network">
+        <svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <linearGradient id="ag" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#b8863c"/><stop offset="50%" stop-color="#e8c680"/><stop offset="100%" stop-color="#a67c2e"/>
+            </linearGradient>
+            <radialGradient id="ac"><stop offset="0%" stop-color="#fff"/><stop offset="40%" stop-color="#e0b566"/><stop offset="100%" stop-color="#d6a854" stop-opacity="0"/></radialGradient>
+          </defs>
+          <g class="anet-lines" stroke="url(#ag)" fill="none" stroke-width="1.2">
+            <path d="M40 60 L190 130 M40 60 L190 40 M40 140 L190 130 M40 140 L190 220 M40 220 L190 130 M40 220 L190 220"/>
+            <path d="M190 40 L370 90 M190 130 L370 90 M190 130 L370 180 M190 220 L370 180 M190 40 L370 180 M190 220 L370 90"/>
+            <path d="M370 90 L540 130 M370 180 L540 130"/>
+          </g>
+          <g fill="url(#ag)" class="anet-nodes">
+            <circle cx="40" cy="60" r="5"/><circle cx="40" cy="140" r="5"/><circle cx="40" cy="220" r="5"/>
+            <circle cx="190" cy="40" r="6"/><circle cx="190" cy="130" r="7"/><circle cx="190" cy="220" r="6"/>
+            <circle cx="370" cy="90" r="7"/><circle cx="370" cy="180" r="7"/>
+          </g>
+          <circle cx="540" cy="130" r="40" fill="url(#ac)" class="anet-core"/>
+          <circle cx="540" cy="130" r="9" fill="#fff"/>
+        </svg>
+      </div>
+      <div class="auth-foot">Create a free account to save your progress across devices.</div>
+    </div>
+  </div>
+
+  <div class="auth-form-side">
+    <div class="auth-card">
+      <div class="auth-card-top">
+        <div class="auth-mobile-brand"><img src="logo.svg?v=seal2" alt="Synapse" /><span>Synapse<span class="brand-dot">.</span></span></div>
+        <h2 id="authTitle">Welcome back</h2>
+        <p id="authSub">Sign in to continue your learning journey.</p>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">Sign in</button>
+        <button class="auth-tab" data-tab="signup">Create account</button>
+      </div>
+      <form id="loginForm" class="auth-form">
+        <label class="field"><span>Email</span><input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email" /></label>
+        <label class="field"><span>Password</span><input type="password" id="loginPass" placeholder="Enter your password" autocomplete="current-password" /></label>
+        <div class="form-error" id="loginError"></div>
+        <button type="submit" class="btn btn-primary btn-block">Sign in <span class="btn-arrow">→</span></button>
+      </form>
+      <form id="signupForm" class="auth-form hidden">
+        <label class="field"><span>Name</span><input type="text" id="signupName" placeholder="Your name" maxlength="18" /></label>
+        <label class="field"><span>Email</span><input type="email" id="signupEmail" placeholder="you@example.com" /></label>
+        <label class="field"><span>Password</span><input type="password" id="signupPass" placeholder="Choose a password" /></label>
+        <div class="form-error" id="signupError"></div>
+        <button type="submit" class="btn btn-primary btn-block">Create account <span class="btn-arrow">→</span></button>
+      </form>
+      <div class="auth-note" id="authNote"><svg class="ico ico-sm"><use href="#i-shield"/></svg> Secure signup powered by Supabase. Your progress is saved to your account.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MAIN APP ============ -->
+<div id="appScreen" class="app-screen hidden">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <a class="brand" href="#" id="brandHome"><img src="logo.svg?v=seal2" alt="Synapse" /><span class="brand-name">Synapse<span class="brand-dot">.</span></span></a>
+      <button class="sidebar-close" id="sidebarClose" aria-label="Close menu">×</button>
+    </div>
+
+    <div class="sidebar-nav">
+      <div class="nav-group-label">Workspace</div>
+      <button class="nav-link active" data-nav="home">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg>
+        <span>Overview</span>
+      </button>
+      <button class="nav-link" data-nav="profile">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
+        <span>Profile</span>
+      </button>
+      <button class="nav-link" data-nav="achievements">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7L12 18l5 3-1.5-7"/></svg>
+        <span>Achievements</span>
+      </button>
+      <button class="nav-link" data-nav="certs">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7L12 18l5 3-1.5-7"/></svg>
+        <span>Certifications</span>
+      </button>
+      <button class="nav-link" data-nav="pricing">
+        <svg viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 7 9 5 9-5"/><path d="M3 12v5l9 5 9-5v-5"/></svg>
+        <span>Plans</span>
+      </button>
+
+      <div class="nav-group-label nav-group-spaced">Curriculum</div>
+      <div class="world-nav" id="worldNav"></div>
+    </div>
+
+    <div class="sidebar-bottom">
+      <button class="continue-card" id="sideContinue">
+        <span class="continue-label"><span class="pulse-dot"></span> Continue learning</span>
+        <span class="continue-title" id="continueTitle">Foundations · Lesson 1</span>
+        <span class="continue-cta">Resume →</span>
+      </button>
+      <div class="sidebar-user" id="sidebarUser">
+        <div class="user-avatar" id="sideAvatar">👤</div>
+        <div class="user-meta"><b id="sideName">Explorer</b><small id="sidePlan">Free plan</small></div>
+        <button class="user-menu-btn" id="userMenuBtn" aria-label="Account menu">···</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle" aria-label="Open menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="topbar-crumb"><span id="crumbParent">Academy</span><span class="crumb-sep">/</span><b id="crumbCurrent">Overview</b></div>
+      <div class="topbar-right">
+        <div class="hud-chip"><svg class="ico hud-ico xp"><use href="#i-bolt"/></svg><b id="hudXp">0</b><span>XP</span></div>
+        <div class="hud-chip"><svg class="ico hud-ico"><use href="#i-medal"/></svg><b id="hudLevel">1</b></div>
+        <div class="hud-chip streak" id="hudStreakChip"><svg class="ico hud-ico"><use href="#i-flame"/></svg><b id="hudStreak">0</b></div>
+        <button class="icon-btn" id="themeBtn" aria-label="Toggle theme">
+          <svg class="ico-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg class="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1 6.3 17.7M17.7 6.3 19.1 4.9"/></svg>
+        </button>
+        <button class="topbar-avatar" id="topAvatar">👤</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+
+      <!-- OVERVIEW -->
+      <section class="view active" id="view-home">
+        <div class="hero" id="hero">
+          <canvas id="heroCanvas" class="hero-canvas"></canvas>
+          <div class="hero-content">
+            <div class="hero-badge"><svg class="ico"><use href="#i-star"/></svg> THE SYNAPSE ACADEMY</div>
+            <h1 class="hero-title">Master AI by <span class="grad-text">doing.</span></h1>
+            <p class="hero-sub">From first principles to production systems — learn through interactive lessons, hands-on challenges, and real-world scenarios.</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary btn-lg" id="heroContinue"><svg class="ico"><use href="#i-bolt"/></svg> Continue learning</button>
+              <button class="btn btn-ghost btn-lg" id="howBtn">How it works</button>
+            </div>
+          </div>
+          <div class="hero-stat-card">
+            <div class="hstat"><span class="hstat-num" id="heroDone">0</span><span class="hstat-lbl">Lessons done</span></div>
+            <div class="hstat-sep"></div>
+            <div class="hstat"><span class="hstat-num" id="heroTotal">500</span><span class="hstat-lbl">Total lessons</span></div>
+            <div class="hstat-sep"></div>
+            <div class="hstat"><span class="hstat-num" id="heroWorlds">50</span><span class="hstat-lbl">Worlds</span></div>
+          </div>
+        </div>
+
+        <div class="quick-strip">
+          <div class="quick-card"><div class="quick-ico cyan"><svg class="ico ico-lg"><use href="#i-compass"/></svg></div><div><b>100 Worlds</b><span>A structured curriculum</span></div></div>
+          <div class="quick-card"><div class="quick-ico purple"><svg class="ico ico-lg"><use href="#i-brain"/></svg></div><div><b>Expert depth</b><span>Math → LLMs → MLOps</span></div></div>
+          <div class="quick-card"><div class="quick-ico green"><svg class="ico ico-lg"><use href="#i-target"/></svg></div><div><b>Learn by doing</b><span>Quizzes & simulations</span></div></div>
+          <div class="quick-card"><div class="quick-ico amber"><svg class="ico ico-lg"><use href="#i-trophy"/></svg></div><div><b>Earn credentials</b><span>Track your progress</span></div></div>
+        </div>
+
+        <div class="track-strip" id="trackStrip"></div>
+
+        <div class="section-header">
+          <div><h2 class="section-title">Your learning path</h2><p class="section-sub" id="journeySub">Choose a world to begin your journey.</p></div>
+          <div class="section-tools">
+            <input id="worldSearch" class="world-search" type="search" placeholder="Search worlds or lessons…" aria-label="Search curriculum" />
+            <div class="progress-pill"><div class="progress-track"><div class="progress-fill" id="overallFill"></div></div><span id="overallPct">0%</span></div>
+          </div>
+        </div>
+        <div class="world-grid" id="worldGrid"></div>
+        <div class="page-footer">Synapse · Learn AI through practice · Progress is saved to this device</div>
+      </section>
+
+      <!-- LESSON -->
+      <section class="view" id="view-lesson">
+        <button class="back-link" id="lessonBack">← Back to learning path</button>
+        <div id="lessonContent"></div>
+      </section>
+
+      <!-- PROFILE -->
+      <section class="view" id="view-profile"><div id="profileContent"></div></section>
+
+      <!-- ACHIEVEMENTS -->
+      <section class="view" id="view-achievements"><div id="achievementsContent"></div></section>
+
+      <!-- PRICING -->
+      <section class="view" id="view-certs"><div id="certsContent"></div></section>
+
+      <section class="view" id="view-pricing"><div id="pricingContent"></div></section>
+
+    </main>
+  </div>
+</div>
+
+<div class="toast-root" id="toastRoot"></div>
+<div id="modalRoot"></div>
+
+<script src="config.js?v=supa3"></script>
+<script src="curriculum.js?v=supa3"></script>
+<script src="app.js?v=supa3"></script>
+</body>
+</html>
