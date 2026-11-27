@@ -8,5 +8,5 @@
    Access control is enforced by Row Level Security (supabase/schema.sql).
    ============================================================ */
 
-window.SYNAPSE_SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-window.SYNAPSE_SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
+window.SYNAPSE_SUPABASE_URL = 'https://zutzjjmojxrklmcsamie.supabase.co';
+window.SYNAPSE_SUPABASE_ANON_KEY = 'sb_publishable_7isiAcvCkCR3HRX8-8ay1g_GbA93467';
