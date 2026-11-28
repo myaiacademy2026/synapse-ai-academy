@@ -54,6 +54,19 @@ var THEME_IDS = ['gold','copper','sage','mauve','ocean','emerald','crimson','amb
 
 function supaConfigured() { return !!SUPA_URL && !!SUPA_KEY && SUPA_URL.indexOf('YOUR-PROJECT') < 0; }
 
+/* Accounts with full Master access */
+var FULL_ACCESS_EMAILS = ['somaraddisr@gmail.com'];
+function hasFullAccess() {
+  var u = currentUser();
+  return !!u && FULL_ACCESS_EMAILS.indexOf(String(u.email || '').toLowerCase()) >= 0;
+}
+function applyFullAccess() {
+  if (!hasFullAccess()) return;
+  state.plan = 'master';
+  if (state.badges.indexOf('pro') < 0) state.badges.push('pro');
+  if (!state.frame || state.frame === 'none') state.frame = 'crown';
+}
+
 function currentUser() {
   if (!supaSession || !supaSession.user) return null;
   var u = supaSession.user;
@@ -147,6 +160,7 @@ async function supaSignup(email, password, name) {
     setSessionFromAuth(d.session);
     state = normalizeState({ plan:'free', name:name, avatar:'👤' });
     await loadRemoteProgress();
+    applyFullAccess();
     saveState();
     return { signedIn: true };
   }
@@ -158,6 +172,7 @@ async function supaLogin(email, password) {
   }, false);
   setSessionFromAuth(d);
   await loadRemoteProgress();
+  applyFullAccess();
   saveState();
   return { signedIn: true };
 }
@@ -494,6 +509,7 @@ function showAuth() {
   $('#appScreen').classList.add('hidden');
 }
 function showApp() {
+  applyFullAccess();
   $('#authScreen').classList.add('hidden');
   $('#appScreen').classList.remove('hidden');
   renderHUD(); renderWorldNav(); renderHome();
@@ -1348,6 +1364,7 @@ function renderPricing() {
   $$('[data-plan]', $('#pricingContent')).forEach(function (b) {
     b.onclick = function () {
       if (!currentUser()) { toast('Create an account or sign in first.'); showAuth(); return; }
+      if (hasFullAccess() && b.dataset.plan !== 'master') { toast('This account already has full Master access.'); renderPricing(); return; }
       var p = PLANS.filter(function (x) { return x.id === b.dataset.plan; })[0];
       state.plan = p.id;
       BADGES.forEach(function (b) {
