@@ -1557,11 +1557,6 @@ document.addEventListener('DOMContentLoaded', function () {
   if (!supaConfigured()) {
     writeSession(null);
     showAuth();
-    var note = $('#authNote');
-    if (note) {
-      note.textContent = 'Supabase is not configured yet. Add your project URL and anon key in config.js to create an account.';
-      note.classList.add('error');
-    }
     return;
   }
   if (currentUser()) {

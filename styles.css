@@ -138,10 +138,6 @@ h1,h2,h3,h4 { font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 70
 .demo-chip:hover { border-color: var(--accent); color: var(--accent); }
 .demo-note { font-size: 11.5px; color: var(--muted-2); margin-top: 12px; }
 .demo-note code { background: var(--surface-2); padding: 2px 7px; border-radius: 5px; color: var(--accent-bright); font-family: ui-monospace, monospace; }
-.auth-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted-2); text-align: center; }
-.auth-note .ico { color: var(--sage); }
-.auth-note.error { color: var(--rose); }
-.auth-note.error .ico { color: var(--rose); }
 
 /* ============ APP SHELL ============ */
 .app-screen { display: flex; min-height: 100vh; position: relative; z-index: 1; }
