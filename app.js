@@ -102,6 +102,12 @@ function supaHeaders(auth) {
 function supaMessage(d, res) {
   return (d && (d.msg || d.message || d.error_description || d.error)) || ('Request failed (' + res.status + ')');
 }
+function isSessionError(ex) {
+  var m = String((ex && ex.message) || '').toLowerCase();
+  return m.indexOf('refresh token') >= 0 || m.indexOf('session') >= 0 ||
+         m.indexOf('jwt') >= 0 || m.indexOf('not signed in') >= 0 ||
+         m.indexOf('unauthorized') >= 0 || m.indexOf('401') >= 0;
+}
 async function supaRequest(path, options, auth) {
   var opts = options || {};
   opts.headers = Object.assign(supaHeaders(auth), opts.headers || {});
@@ -109,17 +115,26 @@ async function supaRequest(path, options, auth) {
   var text = await res.text();
   var data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { data = { message: text }; }
-  if (!res.ok) throw new Error(supaMessage(data, res));
+  if (!res.ok) {
+    if (res.status === 401 && auth) { writeSession(null); stateReady = false; }
+    throw new Error(supaMessage(data, res));
+  }
   return data;
 }
 async function ensureValidSession() {
   if (!supaSession) throw new Error('Not signed in.');
   if (supaSession.expires_at && Date.now() < supaSession.expires_at - 60000) return;
   if (!supaSession.refresh_token) throw new Error('Session expired. Please sign in again.');
-  var d = await supaRequest('/auth/v1/token?grant_type=refresh_token', {
-    method: 'POST', body: JSON.stringify({ refresh_token: supaSession.refresh_token })
-  }, false);
-  setSessionFromAuth(d);
+  try {
+    var d = await supaRequest('/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST', body: JSON.stringify({ refresh_token: supaSession.refresh_token })
+    }, false);
+    setSessionFromAuth(d);
+  } catch (ex) {
+    writeSession(null);
+    stateReady = false;
+    throw ex;
+  }
 }
 function scheduleSync() {
   clearTimeout(syncTimer);
@@ -1581,8 +1596,11 @@ document.addEventListener('DOMContentLoaded', function () {
       stateReady = true;
       showApp();
     }).catch(function (ex) {
+      writeSession(null);
+      stateReady = false;
+      $('#loginError').textContent = '';
       showAuth();
-      $('#loginError').textContent = 'Could not load your account: ' + (ex.message || 'please try again.');
+      if (!isSessionError(ex)) toast('Could not sync your account right now. Please sign in again.');
     });
   } else showAuth();
 });
