@@ -225,6 +225,14 @@ body.light .ico-moon { display: none; }
 .section-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 36px 0 18px; }
 .section-title { font-size: 22px; letter-spacing: -.02em; }
 .section-sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.domain-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.domain-btn { padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; transition: .18s; }
+.domain-btn:hover { border-color: var(--accent); color: var(--ink); }
+.domain-btn.sel { border-color: var(--accent); background: rgba(var(--accent-rgb),.12); color: var(--ink); }
+.domain-tag { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; padding: 3px 7px; border-radius: 5px; white-space: nowrap; }
+.domain-ai { color: #d6a854; background: rgba(214,168,84,.12); }
+.domain-cloud { color: #5b9bd5; background: rgba(91,155,213,.14); }
+.domain-security { color: #ff8a8a; background: rgba(255,120,120,.12); }
 .section-tools { display: flex; align-items: center; gap: 12px; }
 .world-search { width: 240px; padding: 9px 12px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border); color: var(--ink); font-size: 12px; outline: none; transition: .18s; }
 .world-search::placeholder { color: var(--muted-2); }

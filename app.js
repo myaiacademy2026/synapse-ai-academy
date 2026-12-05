@@ -436,7 +436,7 @@ if (window.SYNAPSE_CURRICULUM && window.SYNAPSE_CURRICULUM.length) {
   var EXT = window.SYNAPSE_CURRICULUM;
   for (var wi = 0; wi < EXT.length; wi++) {
     var def = EXT[wi];
-    var world = { id:def.id, name:def.name, icon:def.icon, color:def.color, tier:def.tier, desc:def.desc, badge:def.badge, plan:def.plan || synPlanForIndex(wi), levels:[] };
+    var world = { id:def.id, name:def.name, icon:def.icon, color:def.color, tier:def.tier, desc:def.desc, badge:def.badge, category:def.category || 'AI', plan:def.plan || synPlanForIndex(wi), levels:[] };
     var topics = def.topics || [];
     for (var li = 0; li < topics.length; li++) {
       var level = buildLevel(def, li, topics[li][0], [topics[li][1], topics[li][2], topics[li][3]], def);
@@ -448,7 +448,7 @@ if (window.SYNAPSE_CURRICULUM && window.SYNAPSE_CURRICULUM.length) {
 } else {
   for (var wi = 0; wi < WORLD_DEFS.length; wi++) {
     var def = WORLD_DEFS[wi];
-    var world = { id:def.id, name:def.name, icon:def.icon, color:def.color, tier:def.tier, desc:def.desc, badge:def.badge, plan:def.plan || synPlanForIndex(wi), levels:[] };
+    var world = { id:def.id, name:def.name, icon:def.icon, color:def.color, tier:def.tier, desc:def.desc, badge:def.badge, category:def.category || 'AI', plan:def.plan || synPlanForIndex(wi), levels:[] };
     for (var li = 0; li < 5; li++) {
       var level = buildLevel(def, li, LESSON_TITLES[wi][li], LESSON_POINTS[wi][li], def);
       world.levels.push(level);
@@ -463,7 +463,8 @@ var BADGES = window.SYNAPSE_BADGES || [];
 var RANKS = [
   { min:0, name:'Newcomer' }, { min:300, name:'Explorer' }, { min:800, name:'Learner' },
   { min:1600, name:'Practitioner' }, { min:3000, name:'Builder' }, { min:5000, name:'Engineer' },
-  { min:8000, name:'Architect' }, { min:12000, name:'Scientist' }, { min:18000, name:'Visionary' }
+  { min:8000, name:'Architect' }, { min:12000, name:'Scientist' }, { min:18000, name:'Visionary' },
+  { min:26000, name:'Fellow' }, { min:36000, name:'Distinguished' }, { min:50000, name:'Legend' }
 ];
 function levelInfo() {
   var xp = state.xp, name = RANKS[0].name, num = 1;
@@ -504,7 +505,7 @@ function nextLessonAfter(lv) {
   return null;
 }
 function isPro() { return state.plan === 'pro' || state.plan === 'master'; }
-function synPlanForIndex(i) { return i < 40 ? 'free' : i < 75 ? 'pro' : 'master'; }
+function synPlanForIndex(i) { return i < 60 ? 'free' : i < 120 ? 'pro' : 'master'; }
 var PLAN_RANK = { free:0, pro:1, master:2 };
 var PLAN_NAMES = { free:'Free', pro:'Pro', master:'Master' };
 function canAccessPlan(p) { return (PLAN_RANK[p] == null ? 0 : PLAN_RANK[p]) <= (PLAN_RANK[state.plan] == null ? 0 : PLAN_RANK[state.plan]); }
@@ -593,6 +594,18 @@ function renderWorldNav() {
 
 /* ---------- Home ---------- */
 var worldQuery = '';
+var activeDomain = 'All';
+var DOMAINS = window.SYNAPSE_DOMAINS || ['AI','Cloud','Security'];
+function domainBarHtml() {
+  return '<div class="domain-bar">' + ['All'].concat(DOMAINS).map(function (d) {
+    return '<button class="domain-btn' + (activeDomain === d ? ' sel' : '') + '" data-domain="' + d + '">' + d + '</button>';
+  }).join('') + '</div>';
+}
+function wireDomainBar(root) {
+  $$('.domain-btn', root).forEach(function (b) {
+    b.onclick = function () { activeDomain = b.dataset.domain; renderHome(); if (!$('#view-certs').classList.contains('active')) renderCerts(); };
+  });
+}
 var FEATURED_TRACKS = [
   { icon:'agent', title:'Agentic AI Foundations', sub:'10 lessons · planning, memory, evaluation', world:'agents', color:'#c9956b' },
   { icon:'agent', title:'Agentic AI Tool Use', sub:'10 lessons · APIs, code, security', world:'tool-use', color:'#a488b8' },
@@ -624,8 +637,12 @@ function matchesWorldQuery(w, q) {
 }
 function renderHome() {
   renderTrackStrip();
+  var bar = $('#homeDomainBar');
+  if (bar) { bar.innerHTML = domainBarHtml(); wireDomainBar(bar); }
   var q = (worldQuery || '').trim().toLowerCase();
-  var list = WORLDS.filter(function (w) { return matchesWorldQuery(w, q); });
+  var list = WORLDS.filter(function (w) {
+    return (activeDomain === 'All' || w.category === activeDomain) && matchesWorldQuery(w, q);
+  });
   var sub = $('#journeySub');
   if (sub) sub.textContent = q ? list.length + ' of ' + WORLDS.length + ' worlds match “' + worldQuery.trim() + '”' : 'Choose a world to begin your journey.';
   var h = '';
@@ -635,7 +652,7 @@ function renderHome() {
     var ok = canAccessWorld(w);
     var plan = worldPlan(w);
     h += '<article class="world-card' + (ok ? '' : ' locked') + '" data-wid="' + w.id + '" style="--wc:' + w.color + '">';
-    h += '<div class="wc-top"><div class="wc-icon">' + ic(w.icon, 'ico-lg') + '</div><div class="wc-tags">' + planChip(plan) + '<span class="wc-tier">' + w.tier + '</span></div></div>';
+    h += '<div class="wc-top"><div class="wc-icon">' + ic(w.icon, 'ico-lg') + '</div><div class="wc-tags">' + planChip(plan) + '<span class="domain-tag domain-' + (w.category || 'AI').toLowerCase() + '">' + (w.category || 'AI') + '</span><span class="wc-tier">' + w.tier + '</span></div></div>';
     h += '<h3 class="wc-title">' + esc(w.name) + '</h3>';
     h += '<p class="wc-desc">' + esc(w.desc) + '</p>';
     h += '<div class="wc-meta"><span>' + ic('book','ico-sm') + ' ' + w.levels.length + ' lessons</span><span>' + ic('bolt','ico-sm') + ' ' + (100 + w.levels.length * 10) + ' XP</span></div>';
@@ -1309,12 +1326,16 @@ function renderAchievements() {
 }
 
 var PLANS = [
-  { id: 'free', name: 'Free', price: '$0', period: '/forever', icon: 'foundation', desc: 'A complete foundation in AI, open to everyone.', features: ['40 worlds · 400 lessons', '40 free badges', '3 certification paths', 'Progress tracking', 'Community access'] },
-  { id: 'pro', name: 'Pro', price: '$19', period: '/month', icon: 'award', desc: 'Specialized paths for builders and practitioners.', features: ['Everything in Free', '35 Pro worlds · 350 lessons', '35 Pro badges', '5 certification paths', 'All accent colors & frames'], featured: true },
-  { id: 'master', name: 'Master', price: '$39', period: '/month', icon: 'trophy', desc: 'The complete academy for serious experts.', features: ['Everything in Pro', '25 Master worlds · 250 lessons', '25 Master badges', '4 advanced certifications', '1-on-1 mentorship'] }
+  { id: 'free', name: 'Free', price: '$0', period: '/forever', icon: 'foundation', desc: 'Foundations across AI, Cloud and Security.', features: ['60 worlds · 600 lessons', '42 free badges', '11 certification paths', 'Progress tracking', 'Community access'] },
+  { id: 'pro', name: 'Pro', price: '$19', period: '/month', icon: 'award', desc: 'Specialized paths for builders and practitioners.', features: ['Everything in Free', '60 Pro worlds · 600 lessons', '58 Pro badges', '23 certification paths', 'All accent colors & frames'], featured: true },
+  { id: 'master', name: 'Master', price: '$39', period: '/month', icon: 'trophy', desc: 'The complete academy for serious experts.', features: ['Everything in Pro', '40 Master worlds · 400 lessons', '60 Master badges', '10 advanced certifications', '1-on-1 mentorship'] }
 ];
 function renderCerts() {
-  var certs = window.SYNAPSE_CERTS || [];
+  var certs = (window.SYNAPSE_CERTS || []).filter(function (c) {
+    return activeDomain === 'All' || (c.domain || 'AI') === activeDomain;
+  });
+  var bar = $('#certDomainBar');
+  if (bar) { bar.innerHTML = domainBarHtml(); wireDomainBar(bar); }
   var h = '<div class="page-head"><h2>Certification paths</h2><p>Structured routes through the curriculum, aligned to industry certifications.</p></div>';
   h += '<div class="cert-grid">';
   certs.forEach(function (c) {
@@ -1328,7 +1349,7 @@ function renderCerts() {
     var pct = total ? Math.round(done / total * 100) : 0;
     var certOk = canAccessPlan(c.plan || 'free');
     h += '<article class="cert-card' + (certOk ? '' : ' locked') + '" style="--cc:' + c.color + '">';
-    h += '<div class="cert-head"><div class="cert-code">' + esc(c.code) + '</div><span class="cert-level">' + planChip(c.plan || 'free') + '</span></div>';
+    h += '<div class="cert-head"><div class="cert-code">' + esc(c.code) + '</div><span class="domain-tag domain-' + (c.domain || 'AI').toLowerCase() + '">' + (c.domain || 'AI') + '</span><span class="cert-level">' + planChip(c.plan || 'free') + '</span></div>';
     h += '<h3>' + esc(c.name) + '</h3>';
     h += '<p class="cert-audience">' + esc(c.audience) + '</p>';
     h += '<p class="cert-desc">' + esc(c.desc) + '</p>';

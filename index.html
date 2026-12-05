@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css?v=audit2" />
+<link rel="stylesheet" href="styles.css?v=multi2" />
 </head>
 <body>
 
@@ -47,6 +47,7 @@
   <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6m-5 4h4M12 2a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 2Z"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v7c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18Z"/></symbol>
 </svg>
 
 <!-- ============ AUTH GATE ============ -->
@@ -64,9 +65,9 @@
       <h1 class="auth-headline">Learn AI<br />by <span class="grad-text">practice.</span></h1>
       <p class="auth-lead">A structured path from your first neural network to production-grade AI systems. Learn by doing, not by watching.</p>
       <div class="auth-proof">
-        <div class="proof-item"><div class="proof-num" id="authWorlds">100</div><div class="proof-lbl">Worlds</div></div>
-        <div class="proof-item"><div class="proof-num" id="authLevels">1000</div><div class="proof-lbl">Lessons</div></div>
-        <div class="proof-item"><div class="proof-num" id="authBadges">100</div><div class="proof-lbl">Badges</div></div>
+        <div class="proof-item"><div class="proof-num" id="authWorlds">160</div><div class="proof-lbl">Worlds</div></div>
+        <div class="proof-item"><div class="proof-num" id="authLevels">1600</div><div class="proof-lbl">Lessons</div></div>
+        <div class="proof-item"><div class="proof-num" id="authBadges">160</div><div class="proof-lbl">Badges</div></div>
       </div>
       <div class="auth-network">
         <svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -208,19 +209,20 @@
           <div class="hero-stat-card">
             <div class="hstat"><span class="hstat-num" id="heroDone">0</span><span class="hstat-lbl">Lessons done</span></div>
             <div class="hstat-sep"></div>
-            <div class="hstat"><span class="hstat-num" id="heroTotal">1000</span><span class="hstat-lbl">Total lessons</span></div>
+            <div class="hstat"><span class="hstat-num" id="heroTotal">1600</span><span class="hstat-lbl">Total lessons</span></div>
             <div class="hstat-sep"></div>
-            <div class="hstat"><span class="hstat-num" id="heroWorlds">100</span><span class="hstat-lbl">Worlds</span></div>
+            <div class="hstat"><span class="hstat-num" id="heroWorlds">160</span><span class="hstat-lbl">Worlds</span></div>
           </div>
         </div>
 
         <div class="quick-strip">
-          <div class="quick-card"><div class="quick-ico cyan"><svg class="ico ico-lg"><use href="#i-compass"/></svg></div><div><b>100 Worlds</b><span>A structured curriculum</span></div></div>
+          <div class="quick-card"><div class="quick-ico cyan"><svg class="ico ico-lg"><use href="#i-compass"/></svg></div><div><b>160 Worlds</b><span>AI · Cloud · Security</span></div></div>
           <div class="quick-card"><div class="quick-ico purple"><svg class="ico ico-lg"><use href="#i-brain"/></svg></div><div><b>Expert depth</b><span>Math → LLMs → MLOps</span></div></div>
           <div class="quick-card"><div class="quick-ico green"><svg class="ico ico-lg"><use href="#i-target"/></svg></div><div><b>Learn by doing</b><span>Quizzes & simulations</span></div></div>
           <div class="quick-card"><div class="quick-ico amber"><svg class="ico ico-lg"><use href="#i-trophy"/></svg></div><div><b>Earn credentials</b><span>Track your progress</span></div></div>
         </div>
 
+        <div class="domain-bar" id="homeDomainBar"></div>
         <div class="track-strip" id="trackStrip"></div>
 
         <div class="section-header">
@@ -247,7 +249,7 @@
       <section class="view" id="view-achievements"><div id="achievementsContent"></div></section>
 
       <!-- PRICING -->
-      <section class="view" id="view-certs"><div id="certsContent"></div></section>
+      <section class="view" id="view-certs"><div class="domain-bar" id="certDomainBar"></div><div id="certsContent"></div></section>
 
       <section class="view" id="view-pricing"><div id="pricingContent"></div></section>
 
@@ -258,8 +260,8 @@
 <div class="toast-root" id="toastRoot"></div>
 <div id="modalRoot"></div>
 
-<script src="config.js?v=audit2"></script>
-<script src="curriculum.js?v=audit2"></script>
-<script src="app.js?v=audit2"></script>
+<script src="config.js?v=multi2"></script>
+<script src="curriculum.js?v=multi2"></script>
+<script src="app.js?v=multi2"></script>
 </body>
 </html>

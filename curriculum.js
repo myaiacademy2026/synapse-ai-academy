@@ -1,6 +1,6 @@
 /* ============================================================
-   SYNAPSE — Extended Curriculum & Certification Paths
-   100 worlds · 1000 lessons · 100 badges · industry-aligned certification paths
+   SYNAPSE — Multi-domain Academy
+   AI · Cloud · Cybersecurity — 160 worlds · 1600 lessons · 160 badges
    Loaded before app.js. Exposes window.SYNAPSE_CURRICULUM and
    window.SYNAPSE_CERTS.
    ============================================================ */
@@ -9,8 +9,8 @@
 var SYN_GAME = ['quiz','match','quiz','sort','prompt','quiz','match','quiz','sort','prompt'];
 
 /* Helpers to build a world compactly from a list of topics */
-function W(id, name, icon, color, tier, badge, desc, topics) {
-  return { id:id, name:name, icon:icon, color:color, tier:tier, badge:badge, desc:desc, topics:topics };
+function W(id, name, icon, color, tier, badge, desc, topics, category) {
+  return { id:id, name:name, icon:icon, color:color, tier:tier, badge:badge, desc:desc, topics:topics, category:category || 'AI' };
 }
 
 var SYN_WORLDS = [
@@ -636,7 +636,7 @@ W('cert-prep','Certification Lab','award','#d6a854','Expert','certlab','Cross-cu
 
 /* ---------------- CERTIFICATION PATHS ---------------- */
 /* Compact specialization builder: titles are expanded into full lesson topics */
-function WT(id, name, icon, color, tier, desc, titles) {
+function WT(id, name, icon, color, tier, desc, titles, category) {
   var conceptFns = [
     function (t) { return t + ' is a core technique within ' + name + '.'; },
     function (t) { return t + ' shapes how ' + name.toLowerCase() + ' systems are designed and judged.'; },
@@ -651,7 +651,7 @@ function WT(id, name, icon, color, tier, desc, titles) {
       'Apply ' + t.toLowerCase() + ' to a realistic scenario and review the tradeoffs.'
     ];
   });
-  return W(id, name, icon, color, tier, 'wb_' + id, desc, topics);
+  return W(id, name, icon, color, tier, 'wb_' + id, desc, topics, category || 'AI');
 }
 
 SYN_WORLDS = SYN_WORLDS.concat([
@@ -752,7 +752,131 @@ WT('autonomous','Autonomous Systems','frontiers','#c98a8a','Expert','Design syst
 WT('health-ai','AI for Healthcare','safety','#4fa887','Expert','Apply AI to clinical and health system problems.',[
  'Clinical Workflows','Medical Imaging','Clinical NLP','Predictive Risk','Patient Privacy','Clinical Validation','Bias in Care','Regulatory Pathways','Human Oversight','Deployment Challenges']),
 WT('finance-ai','AI for Finance','ml','#e0a444','Expert','Use AI responsibly in financial systems.',[
- 'Financial Data','Fraud Detection','Credit Risk','Algorithmic Trading','Market Forecasting','Document Analysis','Regulatory Compliance','Model Risk','Explainability','Operational Controls'])
+ 'Financial Data','Fraud Detection','Credit Risk','Algorithmic Trading','Market Forecasting','Document Analysis','Regulatory Compliance','Model Risk','Explainability','Operational Controls']),
+
+/* ---------------- CLOUD (30) ---------------- */
+WT('cloud-fundamentals','Cloud Foundations','cloud','#5b9bd5','Foundation','Understand cloud models, service types and shared responsibility.',[
+ 'What Is Cloud','IaaS PaaS SaaS','Public Private Hybrid','Shared Responsibility','Regions and Zones','Cloud Economics','SLA Basics','Cloud Migration','Well Architected','Cloud Careers'],'Cloud'),
+WT('aws-fundamentals','AWS Foundations','cloud','#e0a444','Foundation','Get oriented in the AWS global infrastructure and core services.',[
+ 'AWS Overview','Global Infrastructure','IAM Basics','EC2 Intro','S3 Intro','VPC Intro','CLI and Console','Billing Basics','Support Plans','AWS Free Tier'],'Cloud'),
+WT('aws-iam','AWS Identity & Access','safety','#e0a444','Intermediate','Control access with users, roles, policies and identity federation.',[
+ 'IAM Users','Groups and Roles','Policy Language','Least Privilege','MFA','STS and AssumeRole','Identity Center','Permission Boundaries','Access Analyzer','IAM Audit'],'Cloud'),
+WT('aws-compute','AWS Compute','mlops','#e0a444','Intermediate','Choose and operate EC2, containers and serverless compute.',[
+ 'EC2 Families','AMI and User Data','Auto Scaling','Elastic Load Balancing','Lambda Basics','ECS and ECR','EKS Overview','Batch Jobs','Spot Instances','Compute Selection'],'Cloud'),
+WT('aws-storage','AWS Storage','data','#e0a444','Intermediate','Store objects, blocks and files with the right durability model.',[
+ 'S3 Buckets','Storage Classes','Lifecycle Rules','Versioning','EBS Volumes','EFS File Systems','Glacier Archive','Encryption at Rest','Replication','Storage Costs'],'Cloud'),
+WT('aws-networking','AWS Networking','compass','#e0a444','Advanced','Design VPCs, routing, DNS and hybrid connectivity.',[
+ 'VPC Design','Subnets','Route Tables','Internet Gateways','NAT Gateways','Security Groups','NACLs','Route 53','Direct Connect','Transit Gateway'],'Cloud'),
+WT('aws-serverless','AWS Serverless','bolt','#e0a444','Advanced','Build event-driven systems with Lambda and managed services.',[
+ 'Lambda Deep Dive','API Gateway','EventBridge','SQS and SNS','Step Functions','DynamoDB Streams','S3 Events','Serverless Security','Cold Starts','Serverless Patterns'],'Cloud'),
+WT('aws-containers','AWS Containers','mlops','#e0a444','Advanced','Run and scale containerized workloads on AWS.',[
+ 'Docker Basics','ECS Architecture','Task Definitions','EKS Clusters','Fargate','Container Registry','Service Discovery','Container Logging','Image Security','Container Costs'],'Cloud'),
+WT('aws-security','AWS Security','shield','#e0a444','Advanced','Apply security services and guards to AWS workloads.',[
+ 'Security Hub','GuardDuty','Config Rules','CloudTrail','KMS Basics','Secrets Manager','WAF Basics','Shield and DDoS','Inspector','Security Baseline'],'Cloud'),
+WT('aws-cost','AWS Cost Optimization','math','#e0a444','Intermediate','Control spend with budgets, tagging and rightsizing.',[
+ 'Cost Explorer','Budgets','Tagging Strategy','Rightsizing','Savings Plans','Reserved Instances','Spot Strategy','Data Transfer Costs','Cost Anomalies','FinOps Basics'],'Cloud'),
+WT('azure-fundamentals','Azure Foundations','cloud','#4fa887','Foundation','Understand Azure regions, subscriptions and core services.',[
+ 'Azure Overview','Subscriptions','Resource Groups','Regions and Zones','ARM Templates','Portal and CLI','Azure RBAC','Billing Basics','Azure Free Tier','Microsoft Learn'],'Cloud'),
+WT('azure-identity','Azure Identity','safety','#4fa887','Intermediate','Manage identities, access and conditional policies in Entra ID.',[
+ 'Entra ID Basics','Users and Groups','Azure RBAC','App Registrations','Managed Identities','Conditional Access','PIM','MFA','External Identities','Identity Governance'],'Cloud'),
+WT('azure-compute','Azure Compute','mlops','#4fa887','Intermediate','Choose VMs, scale sets, containers and serverless compute.',[
+ 'Virtual Machines','VM Scale Sets','Azure Kubernetes Service','Container Instances','Azure Functions','App Service','Batch','Availability Sets','VM Sizing','Compute Choice'],'Cloud'),
+WT('azure-storage','Azure Storage','data','#4fa887','Intermediate','Work with blobs, files, queues and managed disks.',[
+ 'Storage Accounts','Blob Storage','Access Tiers','File Shares','Queues and Tables','Managed Disks','Replication','Encryption','Lifecycle Management','Storage Pricing'],'Cloud'),
+WT('azure-networking','Azure Networking','compass','#4fa887','Advanced','Design virtual networks, peering, gateways and DNS.',[
+ 'Virtual Network','Subnets','NSGs','Azure Firewall','VPN Gateway','ExpressRoute','VNet Peering','Private Link','Azure DNS','Network Watcher'],'Cloud'),
+WT('azure-serverless','Azure Serverless','bolt','#4fa887','Advanced','Build event-driven solutions with Functions and Logic Apps.',[
+ 'Azure Functions','Triggers and Bindings','Logic Apps','Event Grid','Service Bus','Queue Storage','Durable Functions','Serverless Security','Cold Starts','Patterns'],'Cloud'),
+WT('azure-security','Azure Security','shield','#4fa887','Advanced','Protect workloads with Defender, Sentinel and Key Vault.',[
+ 'Defender for Cloud','Microsoft Sentinel','Key Vault','Security Center','Policy and Compliance','Just in Time VM','Private Endpoints','Threat Protection','Secure Score','Governance'],'Cloud'),
+WT('azure-cost','Azure Cost Optimization','math','#4fa887','Intermediate','Control Azure spend with budgets, tags and advisor.',[
+ 'Cost Management','Budgets','Tags','Advisor Recommendations','Reservations','Savings Plans','Rightsizing','Resource Locks','Cost Alerts','FinOps'],'Cloud'),
+WT('gcp-fundamentals','Google Cloud Foundations','cloud','#5b9bd5','Foundation','Understand GCP organization, projects and service model.',[
+ 'GCP Overview','Projects and Org','IAM Basics','Compute Engine Intro','Cloud Storage Intro','VPC Intro','gcloud CLI','Billing Basics','Free Tier','Cloud Console'],'Cloud'),
+WT('gcp-iam','Google Cloud Identity','safety','#5b9bd5','Intermediate','Manage GCP IAM policies, service accounts and org policy.',[
+ 'IAM Roles','Service Accounts','Policy Binding','Organization Policy','Cloud Identity','Workload Identity','Service Account Keys','Audit Logs','Access Review','Least Privilege'],'Cloud'),
+WT('gcp-compute','Google Cloud Compute','mlops','#5b9bd5','Intermediate','Run workloads on VMs, GKE and Cloud Run.',[
+ 'Compute Engine','Instance Groups','Autoscaling','GKE Basics','Cloud Run','Cloud Functions','App Engine','Preemptible VMs','Instance Templates','Compute Choice'],'Cloud'),
+WT('gcp-storage','Google Cloud Storage','data','#5b9bd5','Intermediate','Store object, block and database data on GCP.',[
+ 'Cloud Storage','Storage Classes','Lifecycle Rules','Persistent Disk','Filestore','BigQuery Basics','Cloud SQL','Firestore','Replication','Storage Costs'],'Cloud'),
+WT('gcp-networking','Google Cloud Networking','compass','#5b9bd5','Advanced','Design VPCs, subnets, load balancing and hybrid links.',[
+ 'VPC Networks','Subnets','Firewall Rules','Cloud Load Balancing','Cloud CDN','Cloud DNS','Cloud VPN','Interconnect','Shared VPC','Network Intelligence'],'Cloud'),
+WT('gcp-serverless','Google Cloud Serverless','bolt','#5b9bd5','Advanced','Build event-driven apps with Cloud Run and Pub/Sub.',[
+ 'Cloud Run','Cloud Functions','Pub/Sub','Eventarc','Workflow','Cloud Tasks','Cloud Scheduler','Serverless Security','Cold Starts','Patterns'],'Cloud'),
+WT('gcp-security','Google Cloud Security','shield','#5b9bd5','Advanced','Secure GCP with SCC, KMS and identity controls.',[
+ 'Security Command Center','Cloud KMS','Secret Manager','VPC Service Controls','Cloud Armor','Binary Authorization','Audit Logs','Policy Analyzer','Data Loss Prevention','Security Baseline'],'Cloud'),
+WT('gcp-cost','Google Cloud Cost','math','#5b9bd5','Intermediate','Control GCP spend with budgets, labels and recommender.',[
+ 'Billing Accounts','Budgets','Labels','Cost Table','Recommender','Committed Use','Sustained Use','Data Transfer','Cost Anomalies','FinOps'],'Cloud'),
+WT('kubernetes','Kubernetes','mlops','#7fa89a','Advanced','Operate container orchestration with pods, services and deployments.',[
+ 'K8s Architecture','Pods','Deployments','Services','Ingress','ConfigMaps and Secrets','Volumes','StatefulSets','Helm Basics','Cluster Ops'],'Cloud'),
+WT('terraform','Terraform & IaC','mlops','#b891a8','Advanced','Provision infrastructure reproducibly with Terraform.',[
+ 'IaC Basics','HCL Syntax','Providers','Resources','Variables','Outputs','State Files','Modules','Workspaces','Plan and Apply'],'Cloud'),
+WT('docker','Docker & Containers','mlops','#5b9bd5','Intermediate','Build, run and ship containers with Docker.',[
+ 'Container Basics','Images and Layers','Dockerfile','Build Context','Volumes','Networks','Compose','Registries','Image Security','Multi-stage Builds'],'Cloud'),
+WT('cloud-architecture','Cloud Architecture','compass','#d6a854','Expert','Design resilient, secure and cost-aware cloud systems.',[
+ 'Requirements Analysis','Architecture Patterns','High Availability','Disaster Recovery','Scalability','Security by Design','Cost Modeling','Vendor Selection','Migration Strategy','Architecture Review'],'Cloud'),
+
+/* ---------------- CYBERSECURITY (30) ---------------- */
+WT('security-fundamentals','Security Fundamentals','shield','#c98a8a','Foundation','Learn core security principles, threats and defenses.',[
+ 'CIA Triad','Threat Actors','Attack Surface','Least Privilege','Defense in Depth','Vulnerabilities','Risk Basics','Security Controls','Incident Basics','Security Careers'],'Security'),
+WT('security-plus','CompTIA Security+ Prep','shield','#c98a8a','Intermediate','Prepare for Security+ domains and exam-style decisions.',[
+ 'Threats and Attacks','Vulnerabilities','Identity and Access','Cryptography Basics','Network Security','Security Operations','Incident Response','Governance and Compliance','Risk Management','Exam Review'],'Security'),
+WT('network-security','Network Security','compass','#c98a8a','Intermediate','Protect networks with segmentation, firewalls and monitoring.',[
+ 'TCP/IP Review','Segmentation','Firewalls','IDS and IPS','VPNs','DNS Security','TLS','Network Attacks','Packet Analysis','Network Hardening'],'Security'),
+WT('cryptography','Cryptography','math','#a488b8','Advanced','Understand encryption, hashing, PKI and key management.',[
+ 'Symmetric Encryption','Asymmetric Encryption','Hashing','Digital Signatures','PKI and Certificates','Key Management','TLS Handshake','Crypto Attacks','Quantum Basics','Crypto Policy'],'Security'),
+WT('iam-security','Identity & Access Security','safety','#c98a8a','Advanced','Design identity controls, MFA and privileged access.',[
+ 'Identity Lifecycle','Authentication','Authorization','MFA','SSO and Federation','Privileged Access','IAM Governance','Access Reviews','Identity Attacks','Zero Trust Identity'],'Security'),
+WT('threat-modeling','Threat Modeling','target','#c98a8a','Advanced','Identify threats early with structured modeling methods.',[
+ 'Threat Modeling Basics','STRIDE','PASTA','Attack Trees','Data Flow Diagrams','Trust Boundaries','Mitigation Planning','Abuse Cases','Threat Intelligence','Review Cadence'],'Security'),
+WT('vulnerability-management','Vulnerability Management','target','#c98a8a','Advanced','Find, prioritize and remediate vulnerabilities systematically.',[
+ 'Scanning Basics','CVE and CVSS','Asset Inventory','Prioritization','Remediation','Patch Management','False Positives','Risk Acceptance','Metrics','Program Design'],'Security'),
+WT('penetration-testing','Penetration Testing','target','#cc6b6b','Advanced','Plan and execute authorized security assessments.',[
+ 'Engagement Scoping','Rules of Engagement','Reconnaissance','Enumeration','Exploitation Basics','Post Exploitation','Reporting','Remediation Support','Tooling Overview','Ethics and Law'],'Security'),
+WT('web-app-security','Web Application Security','shield','#c98a8a','Advanced','Defend web apps against common and advanced attacks.',[
+ 'OWASP Top 10','Injection','Broken Access Control','XSS','CSRF','SSRF','Authentication Flaws','API Security','Secure Headers','App Testing'],'Security'),
+WT('cloud-security','Cloud Security','cloud','#5b9bd5','Advanced','Secure cloud workloads across providers and shared models.',[
+ 'Shared Responsibility','Cloud Misconfig','Identity in Cloud','Network Security Groups','Data Protection','Cloud Logging','CSPM','Cloud Threats','Container Security','Cloud Incident Response'],'Security'),
+WT('endpoint-security','Endpoint Security','shield','#c98a8a','Intermediate','Protect laptops, servers and mobile devices.',[
+ 'Endpoint Hardening','EDR Basics','Antivirus','Patch Management','Device Control','Application Control','Disk Encryption','Mobile Security','BYOD Policy','Endpoint Monitoring'],'Security'),
+WT('malware-analysis','Malware Analysis','brain','#cc6b6b','Expert','Analyze suspicious files safely and understand behavior.',[
+ 'Malware Basics','Safe Lab Setup','Static Analysis','Dynamic Analysis','Packers and Obfuscation','Network Indicators','Memory Forensics','Sandboxing','YARA Basics','Reporting'],'Security'),
+WT('incident-response','Incident Response','flame','#cc6b6b','Advanced','Respond to security incidents with a repeatable process.',[
+ 'IR Lifecycle','Detection','Triage','Containment','Eradication','Recovery','Lessons Learned','Forensics Basics','Communication','IR Playbooks'],'Security'),
+WT('digital-forensics','Digital Forensics','research','#a488b8','Expert','Collect and analyze digital evidence responsibly.',[
+ 'Forensics Principles','Evidence Handling','Disk Imaging','File Systems','Memory Forensics','Log Analysis','Timeline Analysis','Artifact Review','Chain of Custody','Reporting'],'Security'),
+WT('soc-operations','SOC Operations','mlops','#c98a8a','Advanced','Run a security operations center with triage and escalation.',[
+ 'SOC Basics','Alert Triage','SIEM Basics','Use Cases','Escalation','Ticketing','Shift Handover','Metrics','False Positive Tuning','SOC Maturity'],'Security'),
+WT('threat-hunting','Threat Hunting','target','#cc6b6b','Expert','Proactively search for threats that evaded detection.',[
+ 'Hunting Basics','Hypothesis Driven','Telemetry Sources','Query Fundamentals','Behavioral Analytics','Persistence Hunting','Lateral Movement','Coverage Gaps','Documentation','Hunting Reports'],'Security'),
+WT('siem','SIEM & Log Management','data','#a488b8','Advanced','Collect, normalize and analyze security logs at scale.',[
+ 'Log Sources','Normalization','Correlation Rules','Dashboards','Alerting','Retention','Data Ontology','Detection Engineering','Tuning','Compliance Reporting'],'Security'),
+WT('security-automation','Security Automation','bolt','#4fa887','Advanced','Automate repetitive security work with SOAR and scripts.',[
+ 'Automation Basics','Playbooks','SOAR Concepts','Scripting for Security','API Integrations','Enrichment','Auto Triage','Orchestration','Error Handling','Governance'],'Security'),
+WT('appsec','Application Security','shield','#c98a8a','Advanced','Build security into the software development lifecycle.',[
+ 'Secure SDLC','Threat Modeling','Secure Coding','SAST','DAST','SCA','Dependency Management','Secrets in Code','Code Review','AppSec Program'],'Security'),
+WT('devsecops','DevSecOps','mlops','#4fa887','Advanced','Embed security into CI/CD pipelines and cloud delivery.',[
+ 'DevSecOps Basics','Pipeline Security','IaC Scanning','Container Scanning','Secrets Management','Policy as Code','Shift Left','Secure Deployments','Feedback Loops','Metrics'],'Security'),
+WT('zero-trust','Zero Trust Security','shield','#b891a8','Expert','Design security around continuous verification and least privilege.',[
+ 'Zero Trust Principles','Never Trust Always Verify','Microsegmentation','Identity Centric','Device Trust','Continuous Auth','Policy Engine','Telemetry','Legacy Systems','Maturity Roadmap'],'Security'),
+WT('identity-security','Identity Threat Detection','safety','#c98a8a','Expert','Detect identity-based attacks and credential abuse.',[
+ 'Identity Telemetry','Credential Stuffing','Token Theft','Privilege Escalation','Impossible Travel','Service Account Abuse','Detection Rules','Response Playbooks','Identity Hardening','Reporting'],'Security'),
+WT('data-protection','Data Protection','data','#5b9bd5','Advanced','Protect sensitive data with classification and controls.',[
+ 'Data Classification','DLP Basics','Encryption','Tokenization','Access Controls','Data Minimization','Insider Risk','Cloud DLP','Retention','Compliance'],'Security'),
+WT('privacy-engineering','Privacy Engineering','safety','#a488b8','Expert','Engineer systems that respect privacy by design.',[
+ 'Privacy by Design','Data Inventory','Consent Management','Anonymization','Differential Privacy','Privacy Risk','Cross Border Data','Privacy Testing','Documentation','Governance'],'Security'),
+WT('governance-risk','Security Governance','award','#a89878','Advanced','Build programs for risk, policy and accountability.',[
+ 'Security Governance','Policies and Standards','Risk Register','Risk Assessment','Control Frameworks','Ownership','Committees','Reporting','Continuous Improvement','Culture'],'Security'),
+WT('compliance','Security Compliance','award','#a89878','Advanced','Meet regulatory and framework requirements with evidence.',[
+ 'Compliance Basics','Frameworks Overview','Controls Mapping','Evidence Collection','Audits','Gap Assessment','Remediation','Continuous Compliance','Reporting','Third Parties'],'Security'),
+WT('cissp','CISSP Domains','trophy','#b891a8','Expert','Cover the eight CISSP domains and management-level thinking.',[
+ 'Security and Risk','Asset Security','Architecture and Engineering','Communication and Networking','Identity and Access','Security Assessment','Operations','Software Development','Ethics','Exam Strategy'],'Security'),
+WT('ceh','Certified Ethical Hacker Prep','target','#cc6b6b','Expert','Prepare for CEH techniques and responsible testing.',[
+ 'CEH Overview','Reconnaissance','Scanning','Enumeration','Sniffing','Social Engineering','Web Attacks','Wireless Attacks','Cloud Attacks','Exam Practice'],'Security'),
+WT('oscp','OSCP Preparation','target','#cc6b6b','Expert','Build hands-on offensive security skills for OSCP.',[
+ 'Linux Basics','Bash Essentials','Networking for Pentesters','Active Directory','Buffer Overflow Basics','Web Exploitation','Privilege Escalation','Pivoting','Report Writing','Lab Practice'],'Security'),
+WT('security-leadership','Security Leadership','trophy','#c98a8a','Expert','Lead security teams, budgets and executive communication.',[
+ 'Leadership Basics','Team Building','Budget Planning','Risk Communication','Executive Reporting','Incident Leadership','Hiring and Growth','Vendor Management','Program Strategy','Career Paths'],'Security')
 ]);
 
 var SYN_CERTS = [
@@ -768,22 +892,61 @@ var SYN_CERTS = [
   { id:'mlops-eng', code:'MLOPS', name:'MLOps Engineering Certification', audience:'Production ML operations', level:'Professional', color:'#c98a5e', worlds:['mlops','pipelines','deployment','monitoring','inference','ai-security','governance','cert-prep'], desc:'Operate reliable, secure ML systems in production.' },
   { id:'ai-ethics', code:'AI ETHICS', name:'Responsible AI & Governance', audience:'Risk, policy & compliance', level:'Professional', color:'#c98a8a', worlds:['safety','fairness','privacy','robustness','governance','ai-security','evaluation','cert-prep'], desc:'Govern AI systems responsibly and defensibly.' },
   { id:'llm-eng', code:'LLM ENG', name:'LLM Engineering Professional', audience:'LLM systems & agents', level:'Professional', color:'#9b7fc4', worlds:['llm','pretraining','fine-tuning','rag','agents','evaluation','inference','cert-prep'], desc:'Build, fine-tune and evaluate LLM systems.' },
-  { id:'cv-eng', code:'CV ENG', name:'Computer Vision Engineering', audience:'Vision systems', level:'Professional', color:'#7fa89a', worlds:['computer-vision','cnn','multimodal','edge-ai','inference','evaluation','deployment','cert-prep'], desc:'Build production vision and multimodal systems.' }
+  { id:'cv-eng', code:'CV ENG', name:'Computer Vision Engineering', audience:'Vision systems', level:'Professional', color:'#7fa89a', worlds:['computer-vision','cnn','multimodal','edge-ai','inference','evaluation','deployment','cert-prep'], desc:'Build production vision and multimodal systems.' },
+
+  /* Cloud certifications */
+  { id:'aws-ccp', code:'AWS CCP', name:'AWS Certified Cloud Practitioner', audience:'Cloud fundamentals', level:'Foundations', color:'#e0a444', domain:'Cloud', worlds:['cloud-fundamentals','aws-fundamentals','aws-cost','aws-security','cert-prep'], desc:'Understand AWS cloud concepts, services, security and billing.' },
+  { id:'aws-saa', code:'AWS SAA', name:'AWS Solutions Architect – Associate', audience:'AWS solution design', level:'Associate', color:'#e0a444', domain:'Cloud', worlds:['aws-fundamentals','aws-iam','aws-compute','aws-storage','aws-networking','cloud-architecture','cert-prep'], desc:'Design resilient and cost-aware AWS solutions.' },
+  { id:'aws-sysops', code:'AWS SYSOPS', name:'AWS SysOps Administrator – Associate', audience:'AWS operations', level:'Associate', color:'#e0a444', domain:'Cloud', worlds:['aws-compute','aws-storage','aws-networking','aws-security','aws-cost','cloud-architecture','cert-prep'], desc:'Deploy, operate and troubleshoot AWS workloads.' },
+  { id:'aws-devops-pro', code:'AWS DEVOPS', name:'AWS DevOps Engineer – Professional', audience:'Advanced AWS delivery', level:'Professional', color:'#e0a444', domain:'Cloud', worlds:['aws-containers','aws-serverless','aws-iam','terraform','kubernetes','cloud-architecture','cert-prep'], desc:'Automate and optimize complex AWS delivery pipelines.' },
+  { id:'gcp-digital-leader', code:'GCP DL', name:'Google Cloud Digital Leader', audience:'Cloud fundamentals', level:'Foundations', color:'#5b9bd5', domain:'Cloud', worlds:['cloud-fundamentals','gcp-fundamentals','gcp-cost','gcp-security','cert-prep'], desc:'Understand Google Cloud services and digital transformation.' },
+  { id:'gcp-ace', code:'GCP ACE', name:'Google Associate Cloud Engineer', audience:'GCP engineering', level:'Associate', color:'#5b9bd5', domain:'Cloud', worlds:['gcp-fundamentals','gcp-iam','gcp-compute','gcp-storage','gcp-networking','cert-prep'], desc:'Deploy and operate solutions on Google Cloud.' },
+  { id:'gcp-pca', code:'GCP PCA', name:'Google Professional Cloud Architect', audience:'GCP architecture', level:'Professional', color:'#5b9bd5', domain:'Cloud', worlds:['gcp-iam','gcp-networking','gcp-security','gcp-cost','cloud-architecture','kubernetes','cert-prep'], desc:'Design secure and scalable Google Cloud architectures.' },
+  { id:'azure-az900', code:'AZ-900', name:'Microsoft Azure Fundamentals', audience:'Cloud fundamentals', level:'Foundations', color:'#4fa887', domain:'Cloud', worlds:['cloud-fundamentals','azure-fundamentals','azure-cost','azure-security','cert-prep'], desc:'Learn Azure concepts, services, privacy and pricing.' },
+  { id:'azure-az104', code:'AZ-104', name:'Microsoft Azure Administrator', audience:'Azure operations', level:'Associate', color:'#4fa887', domain:'Cloud', worlds:['azure-identity','azure-compute','azure-storage','azure-networking','azure-security','cert-prep'], desc:'Manage Azure identities, compute, storage and networks.' },
+  { id:'azure-az204', code:'AZ-204', name:'Microsoft Azure Developer', audience:'Azure development', level:'Associate', color:'#4fa887', domain:'Cloud', worlds:['azure-compute','azure-serverless','azure-storage','azure-identity','azure-security','cert-prep'], desc:'Build and deploy cloud applications on Azure.' },
+  { id:'azure-az305', code:'AZ-305', name:'Microsoft Azure Solutions Architect Expert', audience:'Azure architecture', level:'Professional', color:'#4fa887', domain:'Cloud', worlds:['azure-networking','azure-identity','azure-security','azure-cost','cloud-architecture','kubernetes','cert-prep'], desc:'Design enterprise Azure infrastructure and governance.' },
+  { id:'cka', code:'CKA', name:'Certified Kubernetes Administrator', audience:'Kubernetes operations', level:'Professional', color:'#7fa89a', domain:'Cloud', worlds:['docker','kubernetes','aws-containers','azure-compute','gcp-compute','cloud-architecture','cert-prep'], desc:'Operate production Kubernetes clusters.' },
+  { id:'ckad', code:'CKAD', name:'Certified Kubernetes Application Developer', audience:'Kubernetes apps', level:'Professional', color:'#7fa89a', domain:'Cloud', worlds:['docker','kubernetes','aws-containers','gcp-serverless','terraform','cert-prep'], desc:'Design, build and deploy applications on Kubernetes.' },
+  { id:'terraform-associate', code:'TF ASSOC', name:'HashiCorp Terraform Associate', audience:'Infrastructure as Code', level:'Associate', color:'#b891a8', domain:'Cloud', worlds:['terraform','docker','kubernetes','aws-fundamentals','azure-fundamentals','cloud-architecture','cert-prep'], desc:'Provision infrastructure with Terraform across clouds.' },
+
+  /* Security certifications */
+  { id:'comptia-network', code:'NETWORK+', name:'CompTIA Network+', audience:'Networking fundamentals', level:'Foundations', color:'#5b9bd5', domain:'Security', worlds:['security-fundamentals','network-security','cloud-fundamentals','aws-networking','cert-prep'], desc:'Master networking concepts, hardware and troubleshooting.' },
+  { id:'comptia-security', code:'SECURITY+', name:'CompTIA Security+', audience:'Security fundamentals', level:'Foundations', color:'#c98a8a', domain:'Security', worlds:['security-fundamentals','security-plus','network-security','iam-security','cryptography','cert-prep'], desc:'Validate core security skills and exam readiness.' },
+  { id:'comptia-cysa', code:'CYSA+', name:'CompTIA CySA+', audience:'Security analysis', level:'Associate', color:'#c98a8a', domain:'Security', worlds:['vulnerability-management','soc-operations','siem','threat-hunting','incident-response','cert-prep'], desc:'Analyze threats and vulnerabilities in security operations.' },
+  { id:'comptia-pentest', code:'PENTEST+', name:'CompTIA PenTest+', audience:'Offensive security', level:'Associate', color:'#cc6b6b', domain:'Security', worlds:['penetration-testing','web-app-security','vulnerability-management','network-security','governance-risk','cert-prep'], desc:'Plan and perform authorized penetration tests.' },
+  { id:'comptia-cloud', code:'CLOUD+', name:'CompTIA Cloud+', audience:'Cloud security operations', level:'Associate', color:'#5b9bd5', domain:'Security', worlds:['cloud-fundamentals','cloud-security','aws-networking','azure-networking','gcp-networking','cert-prep'], desc:'Secure and operate cloud infrastructure.' },
+  { id:'isc2-cc', code:'ISC2 CC', name:'ISC2 Certified in Cybersecurity', audience:'Security entry point', level:'Foundations', color:'#c98a8a', domain:'Security', worlds:['security-fundamentals','iam-security','network-security','incident-response','cert-prep'], desc:'Start a cybersecurity career with core principles.' },
+  { id:'cissp', code:'CISSP', name:'ISC2 CISSP', audience:'Security management', level:'Professional', color:'#b891a8', domain:'Security', worlds:['cissp','governance-risk','compliance','iam-security','cryptography','security-leadership','cert-prep'], desc:'Master the eight CISSP domains for security leadership.' },
+  { id:'sscp', code:'SSCP', name:'ISC2 SSCP', audience:'Security operations', level:'Associate', color:'#a488b8', domain:'Security', worlds:['soc-operations','incident-response','iam-security','network-security','monitoring','cert-prep'], desc:'Operate and protect systems in a security role.' },
+  { id:'ceh', code:'CEH', name:'EC-Council Certified Ethical Hacker', audience:'Ethical hacking', level:'Professional', color:'#cc6b6b', domain:'Security', worlds:['ceh','penetration-testing','web-app-security','network-security','malware-analysis','cert-prep'], desc:'Learn ethical hacking tools and techniques.' },
+  { id:'oscp', code:'OSCP', name:'Offensive Security Certified Professional', audience:'Hands-on penetration testing', level:'Professional', color:'#cc6b6b', domain:'Security', worlds:['oscp','penetration-testing','web-app-security','vulnerability-management','digital-forensics','cert-prep'], desc:'Build practical offensive security skills.' },
+  { id:'ccna', code:'CCNA', name:'Cisco Certified Network Associate', audience:'Cisco networking', level:'Associate', color:'#5b9bd5', domain:'Security', worlds:['network-security','security-fundamentals','aws-networking','gcp-networking','cert-prep'], desc:'Master routing, switching and network fundamentals.' },
+  { id:'ccnp', code:'CCNP', name:'Cisco Certified Network Professional', audience:'Advanced networking', level:'Professional', color:'#5b9bd5', domain:'Security', worlds:['network-security','cloud-networking','aws-networking','azure-networking','cloud-architecture','cert-prep'], desc:'Design and troubleshoot complex enterprise networks.' },
+  { id:'sc900', code:'SC-900', name:'Microsoft Security, Compliance & Identity Fundamentals', audience:'Microsoft security', level:'Foundations', color:'#4fa887', domain:'Security', worlds:['security-fundamentals','azure-identity','data-protection','compliance','cert-prep'], desc:'Understand Microsoft security, compliance and identity concepts.' },
+  { id:'sc200', code:'SC-200', name:'Microsoft Security Operations Analyst', audience:'Microsoft SOC', level:'Associate', color:'#4fa887', domain:'Security', worlds:['soc-operations','siem','threat-hunting','incident-response','azure-security','cert-prep'], desc:'Investigate threats with Defender and Sentinel.' },
+  { id:'sc300', code:'SC-300', name:'Microsoft Identity and Access Administrator', audience:'Microsoft identity', level:'Associate', color:'#4fa887', domain:'Security', worlds:['azure-identity','iam-security','identity-security','zero-trust','compliance','cert-prep'], desc:'Manage identity and access in Microsoft environments.' },
+  { id:'nse4', code:'NSE 4', name:'Fortinet Network Security Expert', audience:'Fortinet security', level:'Associate', color:'#c98a8a', domain:'Security', worlds:['network-security','security-plus','vulnerability-management','cloud-security','cert-prep'], desc:'Configure and manage Fortinet network security.' },
+  { id:'pcsa', code:'PCSA', name:'Palo Alto Networks Certified Security Analyst', audience:'Palo Alto security', level:'Associate', color:'#c98a8a', domain:'Security', worlds:['network-security','soc-operations','threat-hunting','siem','incident-response','cert-prep'], desc:'Analyze and respond to threats with Palo Alto platforms.' }
 ];
 
-/* Plan assignment: 40 free worlds, 35 Pro worlds, 25 Master worlds */
-function synPlanForIndex(i) { return i < 40 ? 'free' : i < 75 ? 'pro' : 'master'; }
+/* Plan assignment: 60 free worlds, 60 Pro worlds, 40 Master worlds */
+function synPlanForIndex(i) { return i < 60 ? 'free' : i < 120 ? 'pro' : 'master'; }
 SYN_WORLDS.forEach(function (w, i) { w.plan = synPlanForIndex(i); });
 
 /* Certification access tiers */
 var SYN_CERT_PLANS = {
   'ccao-f':'free','ccdv-f':'free','azure-ai':'free','agentic-ai':'free',
   'ccar-f':'pro','ccar-p':'pro','aws-mla':'pro','gcp-pmle':'pro','mlops-eng':'pro',
-  'nvidia-dli':'master','ai-ethics':'master','llm-eng':'master','cv-eng':'master'
+  'nvidia-dli':'master','ai-ethics':'master','llm-eng':'master','cv-eng':'master',
+  'aws-ccp':'free','gcp-digital-leader':'free','azure-az900':'free','isc2-cc':'free','comptia-network':'free','comptia-security':'free','sc900':'free',
+  'aws-saa':'pro','aws-sysops':'pro','gcp-ace':'pro','azure-az104':'pro','azure-az204':'pro','cka':'pro','ckad':'pro','terraform-associate':'pro',
+  'comptia-cysa':'pro','comptia-pentest':'pro','comptia-cloud':'pro','sscp':'pro','ceh':'pro','ccna':'pro','sc200':'pro','sc300':'pro','nse4':'pro','pcsa':'pro',
+  'aws-devops-pro':'master','gcp-pca':'master','azure-az305':'master','cissp':'master','oscp':'master','ccnp':'master'
 };
-SYN_CERTS.forEach(function (c) { c.plan = SYN_CERT_PLANS[c.id] || 'free'; });
+SYN_CERTS.forEach(function (c) { c.plan = SYN_CERT_PLANS[c.id] || 'free'; c.domain = c.domain || 'AI'; });
 
-/* 100 badges: 40 free, 35 Pro, 25 Master */
+/* 160 badges across free, Pro and Master tiers */
 var SYN_BADGES = [
   { id:'genesis', icon:'star', name:'Genesis', desc:'Begin your AI journey', plan:'free', rule:{type:'lesson',value:1} },
   { id:'first', icon:'foundation', name:'First Steps', desc:'Complete your first lesson', plan:'free', rule:{type:'lesson',value:1} },
@@ -792,7 +955,7 @@ var SYN_BADGES = [
   { id:'centurion', icon:'award', name:'Centurion', desc:'Complete 50 lessons', plan:'free', rule:{type:'lesson',value:50} },
   { id:'veteran', icon:'medal', name:'Veteran', desc:'Complete 100 lessons', plan:'free', rule:{type:'lesson',value:100} },
   { id:'elite', icon:'award', name:'Elite', desc:'Complete 250 lessons', plan:'free', rule:{type:'lesson',value:250} },
-  { id:'master', icon:'trophy', name:'AI Master', desc:'Complete all 1000 lessons', plan:'free', rule:{type:'lesson',value:1000} },
+  { id:'master', icon:'trophy', name:'Academy Master', desc:'Complete all 1600 lessons', plan:'free', rule:{type:'lesson',value:1600} },
   { id:'streak', icon:'flame', name:'On Fire', desc:'Reach a 7-day streak', plan:'free', rule:{type:'manual'} },
   { id:'perfect', icon:'target', name:'Sharpshooter', desc:'Score full marks on a challenge', plan:'free', rule:{type:'score',value:4} },
   { id:'explorer', icon:'compass', name:'Explorer', desc:'Finish any world', plan:'free', rule:{type:'anyWorld'} },
@@ -834,10 +997,16 @@ function addWorldBadges(from, to, count, plan) {
     picked++;
   }
 }
-addWorldBadges(0, 40, 25, 'free');
-addWorldBadges(40, 75, 25, 'pro');
-addWorldBadges(75, 100, 19, 'master');
+addWorldBadges(0, 60, 25, 'free');
+addWorldBadges(60, 120, 40, 'pro');
+addWorldBadges(120, 160, 40, 'master');
 
+/* Lesson-milestone badges */
+[300,400].forEach(function (v) { SYN_BADGES.push({ id:'lesson'+v, icon:'book', name:v+' Lessons', desc:'Complete '+v+' lessons', plan:'free', rule:{type:'lesson',value:v} }); });
+[500,600,700,800,900,1000,1200,1400].forEach(function (v) { SYN_BADGES.push({ id:'lesson'+v, icon:'award', name:v+' Lessons', desc:'Complete '+v+' lessons', plan:'pro', rule:{type:'lesson',value:v} }); });
+[1600,1800,2000,2200,2400,2600,2800,3000,3200,3600,4000,4500,5000,6000].forEach(function (v) { SYN_BADGES.push({ id:'lesson'+v, icon:'trophy', name:v+' Lessons', desc:'Complete '+v+' lessons', plan:'master', rule:{type:'lesson',value:v} }); });
+
+window.SYNAPSE_DOMAINS = ['AI','Cloud','Security'];
 window.SYNAPSE_CURRICULUM = SYN_WORLDS;
 window.SYNAPSE_CERTS = SYN_CERTS;
 window.SYNAPSE_BADGES = SYN_BADGES;
