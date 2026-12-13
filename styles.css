@@ -131,6 +131,7 @@ h1,h2,h3,h4 { font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 70
 .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb),.14); }
 .form-error { color: var(--rose); font-size: 12px; min-height: 0; }
 .form-error:not(:empty) { padding: 9px 12px; background: rgba(217,120,112,.1); border: 1px solid rgba(217,120,112,.25); border-radius: 9px; }
+.inline-btn { border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; padding: 0; cursor: pointer; }
 
 /* ============ APP SHELL ============ */
 .app-screen { display: flex; min-height: 100vh; position: relative; z-index: 1; }

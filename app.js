@@ -108,6 +108,16 @@ function isSessionError(ex) {
          m.indexOf('jwt') >= 0 || m.indexOf('not signed in') >= 0 ||
          m.indexOf('unauthorized') >= 0 || m.indexOf('401') >= 0;
 }
+function loginErrorHtml(ex, email) {
+  var m = String((ex && ex.message) || '').toLowerCase();
+  if (m.indexOf('not confirmed') >= 0 || m.indexOf('confirm') >= 0) {
+    return 'Your email is not confirmed yet. Check your inbox, or <button type="button" class="inline-btn" id="resendConfirm">resend the email</button>.';
+  }
+  if (m.indexOf('invalid login') >= 0) {
+    return 'Incorrect email or password. If you signed up recently, confirm your email first.';
+  }
+  return esc((ex && ex.message) || 'Sign in failed.');
+}
 async function supaRequest(path, options, auth) {
   var opts = options || {};
   opts.headers = Object.assign(supaHeaders(auth), opts.headers || {});
@@ -190,6 +200,11 @@ async function supaLogin(email, password) {
   applyFullAccess();
   saveState();
   return { signedIn: true };
+}
+async function supaResend(email) {
+  return supaRequest('/auth/v1/resend', {
+    method: 'POST', body: JSON.stringify({ email: email })
+  }, false);
 }
 async function supaLogout() {
   try { if (supaSession) await supaRequest('/auth/v1/logout', { method: 'POST' }, true); } catch (e) {}
@@ -1559,7 +1574,12 @@ document.addEventListener('DOMContentLoaded', function () {
     supaLogin(email, pass).then(function () {
       showApp(); toast('Welcome back!');
     }).catch(function (ex) {
-      err.textContent = ex.message || 'Sign in failed.';
+      err.innerHTML = loginErrorHtml(ex, email);
+      var resend = $('#resendConfirm');
+      if (resend) resend.onclick = function () {
+        supaResend(email).then(function () { toast('Confirmation email sent.'); })
+          .catch(function (e2) { toast(e2.message || 'Could not resend email.'); });
+      };
     }).then(function () {
       btn.disabled = false; btn.innerHTML = 'Sign in <span class="btn-arrow">→</span>';
     });
