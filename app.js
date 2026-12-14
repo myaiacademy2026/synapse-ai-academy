@@ -600,6 +600,10 @@ function renderWorldNav() {
   $('#worldNav').innerHTML = h;
   $$('.world-nav-item').forEach(function (b) {
     b.addEventListener('click', function () {
+      activeDomain = 'All';
+      worldQuery = '';
+      var search = $('#worldSearch'); if (search) search.value = '';
+      renderHome();
       navigate('home');
       var el = $('#worldGrid').querySelector('[data-wid="' + b.dataset.world + '"]');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -618,7 +622,11 @@ function domainBarHtml() {
 }
 function wireDomainBar(root) {
   $$('.domain-btn', root).forEach(function (b) {
-    b.onclick = function () { activeDomain = b.dataset.domain; renderHome(); if (!$('#view-certs').classList.contains('active')) renderCerts(); };
+    b.onclick = function () {
+      activeDomain = b.dataset.domain;
+      if ($('#view-certs').classList.contains('active')) renderCerts();
+      else renderHome();
+    };
   });
 }
 var FEATURED_TRACKS = [
@@ -1392,9 +1400,12 @@ function renderCerts() {
       $$('.cert-path-item').forEach(function (it) {
         it.onclick = function () {
           closeModal();
-          navigate('home');
+          activeDomain = 'All';
+          worldQuery = '';
+          var search = $('#worldSearch'); if (search) search.value = '';
           renderHome();
-          var el = document.getElementById('world-' + it.dataset.world);
+          navigate('home');
+          var el = $('#worldGrid').querySelector('[data-wid="' + it.dataset.world + '"]');
           if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         };
       });
