@@ -345,7 +345,8 @@ details.deep p { padding: 0 16px 14px; font-size: 12.5px; color: var(--muted); l
 .video-controls button.pdf { color: var(--accent); border-color: rgba(var(--accent-rgb),.4); }
 .scene-top { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 440px; }
 .scene-index { font-size: 9px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
-.scene-title { font-size: 17px; }
+.scene-title { font-size: 17px; color: var(--accent); }
+.scene-index { color: var(--muted-2); }
 .scene-icon { font-size: 12px; color: var(--muted-2); }
 .viz svg { color: var(--accent); }
 .viz .vline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: .8; }
@@ -421,11 +422,70 @@ details.deep p { padding: 0 16px 14px; font-size: 12.5px; color: var(--muted); l
 .cap-text { line-height:1.65; }
 .cap-word { opacity:.5; transition: opacity .18s, color .18s; }
 .cap-word.on { opacity:1; color:#fff; }
+
+/* ---------- Concept & vendor logos ---------- */
+.lg { display: block; width: 17px; height: 17px; color: var(--accent); flex: 0 0 auto; }
+.lg .cut { fill: var(--surface); }
+.concept-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 16px; }
+.cs-label { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--muted-2); font-weight: 700; margin-right: 2px; }
+.cchip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 8px; border: 1px solid var(--border); background: var(--surface); border-radius: 20px; font-size: 11.5px; font-weight: 600; color: var(--muted); transition: border-color .15s, color .15s, transform .15s; }
+.cchip:hover { border-color: var(--accent); color: var(--ink); transform: translateY(-1px); }
+.cchip small { font-size: 11.5px; }
+.cchip .lg { width: 17px; height: 17px; }
+.cdot { display: inline-grid; place-items: center; width: 27px; height: 27px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); transition: border-color .15s, transform .15s; }
+.cdot:hover { border-color: var(--accent); transform: translateY(-1px); }
+.cdot .lg { width: 15px; height: 15px; opacity: .8; }
+.wc-logos { display: flex; gap: 6px; margin-top: 9px; }
+.cert-left { display: flex; align-items: center; gap: 9px; }
+.cert-vendor { display: grid; place-items: center; }
+.cert-vendor .lg { width: 25px; height: 25px; color: var(--cc, var(--accent)); }
+
+/* ---------- Scene concept chips ---------- */
+.scene-concepts { display: flex; gap: 7px; justify-content: center; flex: 1; min-width: 0; overflow: hidden; }
+.scene-concepts .cc { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px 4px 6px; border-radius: 14px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.09); font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.scene-concepts .lg { width: 14px; height: 14px; color: var(--accent-bright); }
+.scene-concepts .lg .cut { fill: #1b1d22; }
+
+/* ---------- Progressive scene build ---------- */
+.viz [data-at] { opacity: 0; transform: translateY(9px); transition: opacity .5s ease, transform .5s ease; }
+.viz [data-at].vis-on { opacity: 1; transform: none; }
+
+/* ---------- Stage watermark ---------- */
+.video-stage > .stage-mark { position: absolute; top: 14px; right: 16px; width: 34px; height: 34px; opacity: .14; pointer-events: none; z-index: 0; }
+
+/* ---------- Cinematic timeline ---------- */
+.video-progress { position: relative; height: 8px; border-radius: 6px; background: var(--surface-3); overflow: visible; cursor: pointer; }
+.video-progress > i { position: absolute; inset: 0 auto 0 0; height: 100%; background: var(--grad); border-radius: 6px; width: 0; z-index: 1; }
+.vseg { position: absolute; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,.3); z-index: 2; pointer-events: none; }
+.vchap { position: absolute; top: 0; bottom: 0; z-index: 3; }
+.vhover { position: absolute; bottom: 17px; transform: translateX(-50%); background: #0c0d10; border: 1px solid var(--border); color: var(--ink); font-size: 10.5px; font-weight: 600; padding: 4px 9px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity .12s; pointer-events: none; z-index: 9; }
+.vhover.on { opacity: 1; }
+.video-controls .ico { width: 15px; height: 15px; }
+.video-controls button { display: inline-grid; place-items: center; }
+.video-controls button.wide { display: inline-flex; align-items: center; gap: 5px; }
+.video-controls #vPdf .ico { width: 13px; height: 13px; }
+
+/* ---------- New diagram parts ---------- */
+.viz .vterm { fill: rgba(0,0,0,.42); stroke: currentColor; stroke-width: 1.4; }
+.viz .vterm-line { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 11.5px; font-weight: 600; fill: var(--muted); text-anchor: start; }
+.viz .vterm-line.cmd { fill: var(--accent-bright); font-weight: 700; }
+.viz .vthresh { stroke: #ff8a8a; stroke-width: 2; stroke-dasharray: 7 6; opacity: .85; transition: y1 .25s ease, y2 .25s ease; }
+.viz .vstage.alert { stroke: #ff8a8a; }
+.video-stage.enc-on .vplain { opacity: .22; }
+.video-stage.enc-on .vcipher .vtok { fill: rgba(255,120,120,.2); stroke: #ff9d9d; }
+.video-stage.enc-on .vcipher .vtok-text { fill: #ffb3b3; }
+.viz .vcipher .vtok { transition: fill .3s ease, stroke .3s ease; }
+
 @media (max-width: 560px) {
   .video-stage { min-height: 280px; padding: 20px 16px 14px; }
   .viz svg { max-height: 185px; }
   .viz-slider input[type=range] { width: 105px; }
   .scene-dot small { display:none; }
+  .scene-concepts .cc small { display:none; }
+  .scene-concepts .cc { padding:4px 6px; }
+  .video-stage > .stage-mark { display:none; }
+  .scene-index { display:none; }
+  .video-controls #vSpeed, .video-controls #vPdf span { display:none; }
 }
 .tl-time { flex: 0 0 42px; font-size: 10px; color: var(--accent); font-variant-numeric: tabular-nums; padding-top: 2px; }
 .tl-copy { font-size: 12px; line-height: 1.5; }

@@ -678,6 +678,9 @@ function renderHome() {
     h += '<div class="wc-top"><div class="wc-icon">' + ic(w.icon, 'ico-lg') + '</div><div class="wc-tags">' + planChip(plan) + '<span class="domain-tag domain-' + (w.category || 'AI').toLowerCase() + '">' + (w.category || 'AI') + '</span><span class="wc-tier">' + w.tier + '</span></div></div>';
     h += '<h3 class="wc-title">' + esc(w.name) + '</h3>';
     h += '<p class="wc-desc">' + esc(w.desc) + '</p>';
+    var wLogos = detectLogos(w.name + ' ' + (w.desc || ''), 3);
+    if (!wLogos.length) wLogos = [(w.category === 'Cloud' ? 'cloud' : w.category === 'Security' ? 'shield' : 'neural')];
+    h += '<div class="wc-logos">' + wLogos.map(logoDot).join('') + '</div>';
     h += '<div class="wc-meta"><span>' + ic('book','ico-sm') + ' ' + w.levels.length + ' lessons</span><span>' + ic('bolt','ico-sm') + ' ' + (100 + w.levels.length * 10) + ' XP</span></div>';
     h += '<div class="wc-progress"><i style="width:' + pct + '%"></i></div>';
     h += '<div class="wc-foot"><span class="wc-status' + (done === w.levels.length ? ' done' : '') + '">' + (ok ? (done === w.levels.length ? '✓ Completed' : done + ' of ' + w.levels.length + ' lessons') : ic('safety','ico-sm') + ' ' + PLAN_NAMES[plan] + ' plan') + '</span><span class="wc-open">' + (ok ? 'Explore →' : 'Upgrade →') + '</span></div>';
@@ -709,29 +712,34 @@ function openLesson(id) {
   $('#crumbCurrent').textContent = lv.title;
   var pts = lv.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('');
   var h = '<div class="lesson-head"><div class="lesson-head-icon">' + ic(lv.icon, 'ico-lg') + '</div><div><h2>' + esc(lv.title) + '</h2><p>' + esc(w.name) + ' · ' + w.tier + ' · +' + lv.xp + ' XP</p></div></div>';
-  h += '<div class="panel"><div class="panel-head"><span>▶</span> Video lesson <span class="video-quality">HD · narrated · captioned</span></div>';
+  var headConcepts = detectLogos(lv.title + ' ' + (lv.points || []).join(' ') + ' ' + w.name + ' ' + (w.desc || ''), 4);
+  if (headConcepts.length) {
+    h += '<div class="concept-strip"><span class="cs-label">Concepts &amp; tools</span>' +
+      headConcepts.map(function (k) { return logoChip(k); }).join('') + '</div>';
+  }
+  h += '<div class="panel"><div class="panel-head">' + ic('play', 'ico-sm') + ' Video lesson <span class="video-quality">HD · narrated · captioned</span></div>';
   h += '<div class="video-player">' +
        '<div class="video-stage" id="videoStage"></div>' +
        '<div class="video-captions" id="videoCaptions"></div>' +
        '<div class="viz-detail" id="vizDetail"><b>Explore</b><span>Click parts of the diagram to learn more.</span></div>' +
        '<div class="scene-dots" id="sceneDots"></div>' +
        '<div class="video-controls">' +
-       '<button id="vPlay" title="Play / pause">▶</button>' +
-       '<button id="vPrev" title="Previous scene">⏮</button>' +
-       '<button id="vNext" title="Next scene">⏭</button>' +
+       '<button id="vPlay" title="Play / pause">' + ic('play') + '</button>' +
+       '<button id="vPrev" title="Previous scene">' + ic('prev') + '</button>' +
+       '<button id="vNext" title="Next scene">' + ic('next') + '</button>' +
        '<div class="video-progress" id="vProgress" title="Seek"><i id="vFill"></i></div>' +
        '<span class="time" id="vTime">0:00 / 0:00</span>' +
-       '<button id="vVoice" title="Toggle narration">🔊</button>' +
+       '<button id="vVoice" title="Toggle narration">' + ic('voice') + '</button>' +
        '<button id="vSpeed" class="wide" title="Playback speed">1×</button>' +
-       '<button id="vPdf" class="wide pdf" title="Download PDF summary">PDF ↓</button>' +
-       '<button id="vFull" class="wide" title="Fullscreen">⛶</button>' +
+       '<button id="vPdf" class="wide pdf" title="Download PDF summary">' + ic('pdf') + '<span>PDF</span></button>' +
+       '<button id="vFull" class="wide" title="Fullscreen">' + ic('full') + '</button>' +
        '</div>' +
        '<div class="transcript-panel" id="transcriptPanel">' +
        '<div class="transcript-head"><b>Transcript</b><span><button id="copyTranscript">Copy</button><button id="downloadTranscript">Download PDF</button></span></div>' +
        '<div class="transcript-list" id="transcriptList"></div>' +
        '</div>' +
        '</div></div>';
-  h += '<div class="panel"><div class="panel-head"><span>✦</span> Course notes</div>';
+  h += '<div class="panel"><div class="panel-head">' + ic('book', 'ico-sm') + ' Course notes</div>';
   h += '<p class="lesson-lead">' + esc(lv.intro) + '</p>';
   h += '<ul class="point-list">' + pts + '</ul>';
   h += '<div class="analogy-box"><b>Think of it this way:</b> ' + esc(lv.analogy) + '</div>';
@@ -741,8 +749,8 @@ function openLesson(id) {
     h += '<details class="deep"><summary>Deep dive — explore the details</summary><p>' + esc(lv.points[0]) + ' ' + esc(lv.points[1]) + ' These ideas connect directly to how modern AI systems are designed and deployed in practice.</p></details>';
   }
   h += '</div>';
-  h += '<div class="tip-bar"><span class="tip-ico">💡</span><span><b>Tip:</b> Read the notes carefully, then test yourself with the challenge below.</span></div>';
-  h += '<div class="panel"><div class="panel-head"><span>🎯</span> Knowledge check</div><div id="gameMount"></div></div>';
+  h += '<div class="tip-bar"><span class="tip-ico">' + ic('bulb', 'ico-sm') + '</span><span><b>Tip:</b> Read the notes carefully, then test yourself with the challenge below.</span></div>';
+  h += '<div class="panel"><div class="panel-head">' + ic('target', 'ico-sm') + ' Knowledge check</div><div id="gameMount"></div></div>';
   $('#lessonContent').innerHTML = h;
   navigate('lesson');
   startVideo(lv);
@@ -783,9 +791,18 @@ function detectVisualArt(lv, w) {
   if (/embedding|vector|cluster|pca|similarit|cosine|nearest/.test(hay)) return 'vectors';
   if (/gradient|loss|learning rate|optimizer|adam|sgd|descent/.test(hay)) return 'chart';
   if (/matrix|eigen|linear algebra|dot product|multiplying/.test(hay)) return 'matrix';
-  if (/pipeline|etl|feature store|workflow|ci\/cd|deployment|monitoring|drift/.test(hay)) return 'pipeline';
+  if (/cipher|cryptograph|encrypt|decrypt|\bhash|tls\b|ssl\b|\brsa\b|\baes\b|key exchange|digital signature/.test(hay)) return 'encrypt';
+  if (/dashboard|metric|alert|observab|\bslo\b|\bsla\b|prometheus|grafana|tracing|log analysis|drift/.test(hay)) return 'monitor';
+  if (/shell|\bbash\b|command.line|\bcli\b|terminal|powershell|scripting/.test(hay)) return 'shell';
+  if (/database|\bsql\b|schema|\btable\b|\bindex|query|nosql|postgres|mysql|redis|mongo/.test(hay)) return 'db';
+  if (/knowledge graph|graph db|neo4j|nodes and edges|ontology/.test(hay)) return 'graph';
+  if (/reinforce|reward|q-learning|bandit|markov|exploration vs|temporal difference/.test(hay)) return 'rl';
+  if (/context window|kv cache|short.term memory|long.term memory|memory window|token budget/.test(hay)) return 'memory';
+  if (/pipeline|etl|feature store|workflow|ci\/cd|deployment/.test(hay)) return 'pipeline';
   if (/firewall|threat|vulnerab|penetration|malware|forensic|soc|siem|incident|zero trust|encrypt/.test(hay)) return 'shield';
-  if (/cloud|aws|azure|gcp|kubernetes|docker|terraform|vpc|ec2|s3|lambda/.test(hay) || (w && w.category === 'Cloud')) return 'cloud';
+  if (/load balanc|\bdns\b|\btcp\b|\budp\b|\bvpn\b|subnet|\bcdn\b|\bvpc\b|network (segmentation|topology|traffic|protocol)/.test(hay) ||
+      (/packet|latency|bandwidth/.test(hay) && w && w.category === 'Cloud')) return 'network';
+  if (/cloud|aws|azure|gcp|kubernetes|docker|terraform|ec2|s3|lambda/.test(hay) || (w && w.category === 'Cloud')) return 'cloud';
   if (/security|iam|identity|access control|compliance|governance/.test(hay) || (w && w.category === 'Security')) return 'shield';
   if (/neural|neuron|backprop|perceptron|activation|layer/.test(hay)) return 'neural';
   return (w && w.category === 'Cloud') ? 'cloud' : (w && w.category === 'Security') ? 'shield' : 'neural';
@@ -807,7 +824,15 @@ var VIZ_UI = {
   orbit:   { slider:null, actions:[['pulse','Spin']], hint:'Rotate around the core idea', detail:'One core idea, many supporting angles.' },
   book:    { slider:null, actions:[['pulse','Replay']], hint:'Recap the key ideas', detail:'The ideas worth remembering from this lesson.' },
   flow:    { slider:['Signal strength',70,'%'], actions:[['pulse','Send signal']], hint:'Follow the signal', detail:'Input becomes output step by step.' },
-  cells:   { slider:['Coverage',60,'%'], actions:[['pulse','Sweep']], hint:'Watch the sweep cover the grid', detail:'Scanning reveals structure piece by piece.' }
+  cells:   { slider:['Coverage',60,'%'], actions:[['pulse','Sweep']], hint:'Watch the sweep cover the grid', detail:'Scanning reveals structure piece by piece.' },
+  network: { slider:null, actions:[['pulse','Send request']], hint:'Click each hop of the journey', detail:'A request crosses every hop — click one to inspect it.' },
+  db:      { slider:null, actions:[['pulse','Run query']], hint:'Click a table', detail:'Tables relate through keys. Click one to inspect it.' },
+  shell:   { slider:null, actions:[['pulse','Run next']], hint:'Watch each command print output', detail:'Commands run in order; each one prints a result.' },
+  encrypt: { slider:null, actions:[['encrypt','Encrypt']], hint:'Toggle encryption on the payload', detail:'Same data — unreadable without the key.' },
+  monitor: { slider:['Alert threshold',60,'%'], actions:[['pulse','Refresh']], hint:'Drag the alert threshold', detail:'Tune alerting: catch every incident, or cut the noise.' },
+  graph:   { slider:null, actions:[['pulse','Expand graph']], hint:'Click a node', detail:'Entities link together into a graph of knowledge.' },
+  rl:      { slider:null, actions:[['step','Take action']], hint:'Step through the agent loop', detail:'Act, observe the reward, update the policy — repeat.' },
+  memory:  { slider:['Context size',60,'%'], actions:[['pulse','Add token']], hint:'Drag the context size', detail:'Only so much fits in the window — the rest falls out.' }
 };
 
 function buildStoryboard(lv) {
@@ -815,7 +840,7 @@ function buildStoryboard(lv) {
   var p = lv.points || [];
   var dd = (lv.deepDive && lv.deepDive[0]) || { title:'Deep dive', text:(p[0] || '') + ' ' + (p[1] || '') };
   var main = detectVisualArt(lv, w);
-  var secondaryMap = { neural:'chart', attention:'tokens', cnn:'vectors', chart:'matrix', vectors:'rag', pipeline:'neural', cloud:'pipeline', shield:'pipeline', agent:'pipeline', rag:'vectors', matrix:'chart', tokens:'attention', orbit:'flow', book:'neural', flow:'neural', cells:'neural' };
+  var secondaryMap = { neural:'chart', attention:'tokens', cnn:'vectors', chart:'matrix', vectors:'rag', pipeline:'neural', cloud:'pipeline', shield:'pipeline', agent:'pipeline', rag:'vectors', matrix:'chart', tokens:'attention', orbit:'flow', book:'neural', flow:'neural', cells:'neural', network:'db', db:'network', shell:'pipeline', encrypt:'shield', monitor:'chart', graph:'rag', rl:'agent', memory:'tokens' };
   var secondary = secondaryMap[main] || 'flow';
   var raw = [
     { kicker:'01 · Introduction', title:lv.title, text:lv.intro, art:main, icon:'✦' },
@@ -870,10 +895,12 @@ function videoVisualMarkup(type, lv) {
     s2 += '<g class="vsweepwrap"><rect class="vsweep" data-sweep x="30" y="32" width="56" height="56" rx="8" fill="none"><animateTransform attributeName="transform" type="translate" values="0 0; 96 0; 0 0" dur="2.8s" repeatCount="indefinite"/></rect></g>';
     [0,1,2].forEach(function (m) {
       var mx = 232 + m * 68;
+      s2 += '<g data-at="' + (0.4 + m * 0.15).toFixed(2) + '">';
       for (var rr = 0; rr < 3; rr++) for (var cc = 0; cc < 3; cc++) {
         var o = ((rr + cc + m) % 3 === 0) ? .95 : ((rr * cc + m) % 2 ? .45 : .18);
         s2 += '<rect class="vcell" x="' + (mx + cc * 20) + '" y="' + (52 + rr * 20) + '" width="15" height="15" rx="4" style="opacity:' + o + '"/>';
       }
+      s2 += '</g>';
     });
     s2 += '<text class="vlabel" x="100" y="192">IMAGE</text><text class="vlabel" x="330" y="192">FEATURE MAPS</text>';
     s2 += '</svg>';
@@ -917,7 +944,7 @@ function videoVisualMarkup(type, lv) {
     sp += '<circle class="vdot" r="6"><animateMotion dur="2.4s" repeatCount="indefinite" path="M30 100H430"/></circle>';
     stages.forEach(function (st, si) {
       var x = 24 + si * 71;
-      sp += '<g' + hot(st, 'Stage ' + (si + 1) + ' of 6: ' + st.toLowerCase() + '. Each stage hands a checked result to the next.') + '><rect class="vstage" data-stage="' + si + '" x="' + x + '" y="76" width="62" height="48" rx="9"/><text class="vstage-text" x="' + (x + 31) + '" y="105">' + esc(st) + '</text></g>';
+      sp += '<g data-at="' + (0.12 + si * 0.11).toFixed(2) + '"' + hot(st, 'Stage ' + (si + 1) + ' of 6: ' + st.toLowerCase() + '. Each stage hands a checked result to the next.') + '><rect class="vstage" data-stage="' + si + '" x="' + x + '" y="76" width="62" height="48" rx="9"/><text class="vstage-text" x="' + (x + 31) + '" y="105">' + esc(st) + '</text></g>';
     });
     sp += '<text class="vlabel" x="230" y="165">PIPELINE · CLICK A STAGE</text></svg>';
     return sp;
@@ -927,7 +954,7 @@ function videoVisualMarkup(type, lv) {
     var scl = '<svg viewBox="0 0 460 210">';
     layers.forEach(function (L, li2) {
       var y = 22 + li2 * 36, wdt = 280 - li2 * 14, x = 230 - wdt / 2;
-      scl += '<g' + hot(L[0], L[1] + ' — a layer you can scale, secure and replace independently.') + '><rect class="vlayer" data-layer="' + li2 + '" x="' + x + '" y="' + y + '" width="' + wdt + '" height="28" rx="8"/><text class="vlayer-text" x="230" y="' + (y + 18) + '">' + esc(L[0]) + '</text></g>';
+      scl += '<g data-at="' + (0.1 + li2 * 0.12).toFixed(2) + '"' + hot(L[0], L[1] + ' — a layer you can scale, secure and replace independently.') + '><rect class="vlayer" data-layer="' + li2 + '" x="' + x + '" y="' + y + '" width="' + wdt + '" height="28" rx="8"/><text class="vlayer-text" x="230" y="' + (y + 18) + '">' + esc(L[0]) + '</text></g>';
     });
     scl += '<circle class="vdot" r="5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M390 180V40"/></circle>';
     scl += '<circle class="vdot" r="5"><animateMotion dur="1.8s" begin="-.9s" repeatCount="indefinite" path="M70 40V180"/></circle></svg>';
@@ -935,12 +962,16 @@ function videoVisualMarkup(type, lv) {
   }
   if (type === 'shield') {
     var ssh = '<svg viewBox="0 0 460 210">';
+    ssh += '<g data-at="0.06">';
     ssh += '<path class="vthreat" data-draw d="M28 55 C150 55 190 105 300 100"/>';
     ssh += '<path class="vthreat" data-draw d="M28 165 C160 165 200 115 300 112"/>';
+    ssh += '</g>';
+    ssh += '<g data-at="0.34">';
     for (var br = 0; br < 4; br++) for (var bc = 0; bc < 3; bc++) {
       ssh += '<rect class="vbrick" x="' + (318 + bc * 42) + '" y="' + (36 + br * 42) + '" width="36" height="32" rx="5"/>';
     }
-    ssh += '<g' + hot('Shield', 'The shield layer blocks threats before they reach protected bricks. Toggle it below.') + '><path class="vshieldcore" d="M235 42 L272 56 V102 C272 132 256 152 235 164 C214 152 198 132 198 102 V56 Z"/></g>';
+    ssh += '</g>';
+    ssh += '<g data-at="0.16"' + hot('Shield', 'The shield layer blocks threats before they reach protected bricks. Toggle it below.') + '><path class="vshieldcore" d="M235 42 L272 56 V102 C272 132 256 152 235 164 C214 152 198 132 198 102 V56 Z"/></g>';
     ssh += '<circle class="vdot" r="6" data-dot/>';
     ssh += '<text class="vlabel" x="235" y="196">PROTECTED CORE</text></svg>';
     return ssh;
@@ -950,7 +981,7 @@ function videoVisualMarkup(type, lv) {
     var sag = '<svg viewBox="0 0 460 210">';
     sag += '<g data-ring><circle class="vorbit" cx="230" cy="105" r="82"/></g>';
     sag += nodes.map(function (n, ni) {
-      return '<g class="vloopnode' + (ni === 0 ? ' active' : '') + '" data-loop="' + ni + '"' + hot(n[0], 'Agent step ' + (ni + 1) + ': ' + n[0].toLowerCase() + '. The loop repeats until the goal is met or a limit is reached.') + '><circle class="vloopdot" cx="' + n[1] + '" cy="' + n[2] + '" r="24"/><text class="vloop-text" x="' + n[1] + '" y="' + (n[2] + 4) + '">' + n[0] + '</text></g>';
+      return '<g class="vloopnode' + (ni === 0 ? ' active' : '') + '" data-loop="' + ni + '" data-at="' + (0.1 + ni * 0.16).toFixed(2) + '"' + hot(n[0], 'Agent step ' + (ni + 1) + ': ' + n[0].toLowerCase() + '. The loop repeats until the goal is met or a limit is reached.') + '><circle class="vloopdot" cx="' + n[1] + '" cy="' + n[2] + '" r="24"/><text class="vloop-text" x="' + n[1] + '" y="' + (n[2] + 4) + '">' + n[0] + '</text></g>';
     }).join('');
     sag += '<circle class="vcore" cx="230" cy="105" r="30"/><text class="vlabel" x="230" y="110">AGENT</text>';
     sag += '<text class="vlabel" x="230" y="202">OBSERVE → PLAN → ACT → REFLECT</text></svg>';
@@ -958,14 +989,14 @@ function videoVisualMarkup(type, lv) {
   }
   if (type === 'rag') {
     var srg = '<svg viewBox="0 0 460 210">';
-    srg += '<g' + hot('Query','Your question becomes an embedding and searches the index.') + '><rect class="vcard" x="22" y="82" width="92" height="52" rx="10"/><text class="vcard-text" x="68" y="112">QUERY</text></g>';
+    srg += '<g data-at="0.08"' + hot('Query','Your question becomes an embedding and searches the index.') + '><rect class="vcard" x="22" y="82" width="92" height="52" rx="10"/><text class="vcard-text" x="68" y="112">QUERY</text></g>';
     srg += '<path class="vline" data-draw d="M118 108H168"/>';
     [0.92, 0.71, 0.48].forEach(function (rel, ri) {
       var y = 38 + ri * 52;
-      srg += '<g' + hot('Chunk ' + (ri + 1), 'Relevance ' + Math.round(rel * 100) + '%. Only chunks above the slider threshold are used.') + '><rect class="vcard vchunk" data-rel="' + rel + '" x="172" y="' + y + '" width="130" height="42" rx="9"/><rect class="vbar" data-bar="' + rel + '" x="182" y="' + (y + 30) + '" height="6" rx="3" width="' + Math.round(rel * 110) + '"/><text class="vcard-small" x="182" y="' + (y + 18) + '">Chunk ' + (ri + 1) + ' · ' + Math.round(rel * 100) + '%</text></g>';
+      srg += '<g data-at="' + (0.3 + ri * 0.13).toFixed(2) + '"' + hot('Chunk ' + (ri + 1), 'Relevance ' + Math.round(rel * 100) + '%. Only chunks above the slider threshold are used.') + '><rect class="vcard vchunk" data-rel="' + rel + '" x="172" y="' + y + '" width="130" height="42" rx="9"/><rect class="vbar" data-bar="' + rel + '" x="182" y="' + (y + 30) + '" height="6" rx="3" width="' + Math.round(rel * 110) + '"/><text class="vcard-small" x="182" y="' + (y + 18) + '">Chunk ' + (ri + 1) + ' · ' + Math.round(rel * 100) + '%</text></g>';
     });
     srg += '<path class="vline" data-draw d="M306 108H336"/>';
-    srg += '<g' + hot('Answer','The model answers using only the retrieved chunks — and can cite them.') + '><rect class="vcard" x="340" y="72" width="100" height="72" rx="10"/><text class="vcard-text" x="390" y="112">ANSWER</text></g></svg>';
+    srg += '<g data-at="0.7"' + hot('Answer','The model answers using only the retrieved chunks — and can cite them.') + '><rect class="vcard" x="340" y="72" width="100" height="72" rx="10"/><text class="vcard-text" x="390" y="112">ANSWER</text></g></svg>';
     return srg;
   }
   if (type === 'matrix') {
@@ -989,10 +1020,145 @@ function videoVisualMarkup(type, lv) {
     var st2 = '<svg viewBox="0 0 460 210"><g class="vtokens">';
     toks2.forEach(function (t, ti) {
       var x = 30 + (ti % 4) * 108, y = 56 + Math.floor(ti / 4) * 58;
-      st2 += '<g' + hot('Token ' + (ti + 1) + ': ' + t, 'Temperature controls how adventurous token selection is.') + '><rect class="vtok" data-token="' + ti + '" x="' + x + '" y="' + y + '" width="96" height="38" rx="10"/><text class="vtok-text" x="' + (x + 48) + '" y="' + (y + 24) + '">' + esc(t.slice(0, 12)) + '</text></g>';
+      st2 += '<g data-at="' + (0.08 + ti * 0.08).toFixed(2) + '"' + hot('Token ' + (ti + 1) + ': ' + t, 'Temperature controls how adventurous token selection is.') + '><rect class="vtok" data-token="' + ti + '" x="' + x + '" y="' + y + '" width="96" height="38" rx="10"/><text class="vtok-text" x="' + (x + 48) + '" y="' + (y + 24) + '">' + esc(t.slice(0, 12)) + '</text></g>';
     });
     st2 += '</g><rect class="vcursor" x="30" y="172" width="10" height="22" rx="3"/><text class="vlabel" x="230" y="205">NEXT-TOKEN PREDICTION</text></svg>';
     return st2;
+  }
+  if (type === 'network') {
+    var sN = '<svg viewBox="0 0 460 210">';
+    sN += '<path class="vline" data-draw d="M98 105H150M218 105 262 66M218 105 262 144M336 66 380 100M336 144 380 110"/>';
+    sN += '<g data-at="0.08"' + hot('Client', 'The browser or mobile app that starts the request.') + '><rect class="vcard" x="26" y="80" width="72" height="50" rx="10"/><text class="vcard-text" x="62" y="110">CLIENT</text></g>';
+    sN += '<g data-at="0.24"' + hot('Load balancer', 'Spreads traffic evenly across healthy servers.') + '><rect class="vcard" x="150" y="80" width="68" height="50" rx="10"/><text class="vcard-text" x="184" y="110">BALANCER</text></g>';
+    sN += '<g data-at="0.42"' + hot('App server 1', 'A stateless worker that handles the logic.') + '><rect class="vcard" x="262" y="42" width="74" height="44" rx="10"/><text class="vcard-text" x="299" y="70">SERVER 1</text></g>';
+    sN += '<g data-at="0.5"' + hot('App server 2', 'A second replica — scale out, not up.') + '><rect class="vcard" x="262" y="124" width="74" height="44" rx="10"/><text class="vcard-text" x="299" y="152">SERVER 2</text></g>';
+    sN += '<g data-at="0.66"' + hot('Database', 'Durable storage every server shares.') + '><rect class="vcard" x="380" y="80" width="58" height="50" rx="10"/><text class="vcard-text" x="409" y="110">DB</text></g>';
+    sN += '<circle class="vdot" r="6"><animateMotion dur="2.4s" repeatCount="indefinite" path="M62 105H184"/></circle>';
+    sN += '<text class="vlabel" x="230" y="197">REQUEST PATH · CLICK A HOP</text></svg>';
+    return sN;
+  }
+  if (type === 'db') {
+    var sDb = '<svg viewBox="0 0 460 210">';
+    function tbl(x, name, keys, at) {
+      var o = '<g data-at="' + at + '"' + hot(name, 'Columns: ' + keys.join(', ') + '. Rows link to other tables by key.') + '>';
+      o += '<rect class="vstage" x="' + x + '" y="34" width="120" height="128" rx="10"/>';
+      o += '<rect class="vbar" x="' + (x + 10) + '" y="44" width="100" height="22" rx="6" style="opacity:.75"/>';
+      o += '<text class="vstage-text" x="' + (x + 60) + '" y="59">' + name + '</text>';
+      for (var r = 0; r < 3; r++) {
+        o += '<rect class="vcell" data-cell x="' + (x + 10) + '" y="' + (76 + r * 28) + '" width="100" height="20" rx="5"/>';
+      }
+      return o + '</g>';
+    }
+    sDb += tbl(20, 'USERS', ['id', 'email', 'role'], '0.12');
+    sDb += tbl(170, 'ORDERS', ['id', 'user_id', 'total'], '0.34');
+    sDb += tbl(320, 'ITEMS', ['sku', 'order_id', 'qty'], '0.56');
+    sDb += '<path class="vlink" data-draw d="M140 104H170M290 104H320"/>';
+    sDb += '<text class="vlabel" x="230" y="190">JOIN ON KEYS · CLICK A TABLE</text></svg>';
+    return sDb;
+  }
+  if (type === 'shell') {
+    var wSh = (lv && lv.world && WORLDS.filter(function (x) { return x.id === lv.world; })[0]) || null;
+    var catSh = wSh ? (wSh.category || 'AI') : 'AI';
+    var shLines = catSh === 'Cloud' ? ['$ terraform apply', 'Plan: 12 to add, 3 to change', 'Apply complete!', '$ kubectl scale --replicas=4', 'deployment scaled — 4 pods ready'] :
+                  catSh === 'Security' ? ['$ nmap -sV target.local', '22/tcp open ssh · 443 open https', '$ auditctl -l', '48 rules active', 'patch level: current ✓'] :
+                  ['$ python train.py --epochs 10', 'epoch 10/10  loss 0.041', '$ synapse evaluate', 'accuracy 96.4% ✓', '$ synapse deploy — live at edge'];
+    var sSh = '<svg viewBox="0 0 460 210">';
+    sSh += '<g' + hot('Terminal', 'Commands run top to bottom — output follows each one.') + '>';
+    sSh += '<rect class="vterm" x="34" y="16" width="392" height="180" rx="12"/>';
+    sSh += '<circle cx="56" cy="36" r="5" fill="#ff6b6b" opacity=".85"/><circle cx="74" cy="36" r="5" fill="#ffd166" opacity=".85"/><circle cx="92" cy="36" r="5" fill="#6bcb77" opacity=".85"/>';
+    sSh += '</g>';
+    shLines.forEach(function (ln, li) {
+      var isCmd = ln.charAt(0) === '$';
+      sSh += '<g data-at="' + (0.1 + li * 0.15).toFixed(2) + '"><text class="vterm-line' + (isCmd ? ' cmd' : '') + '" x="' + (isCmd ? 54 : 66) + '" y="' + (64 + li * 26) + '">' + esc(ln) + '</text></g>';
+    });
+    sSh += '<rect class="vcursor" x="54" y="180" width="9" height="15" rx="2"/>';
+    sSh += '</svg>';
+    return sSh;
+  }
+  if (type === 'encrypt') {
+    var sEn = '<svg viewBox="0 0 460 210">';
+    var plainTxt = 'SYNAPSE';
+    var cipherTxt = plainTxt.split('').map(function (c) {
+      return (c >= 'A' && c <= 'Z') ? String.fromCharCode(((c.charCodeAt(0) - 65 + 13) % 26) + 65) : c;
+    }).join('');
+    sEn += '<g class="vplain" data-at="0.08"' + hot('Plaintext', 'Readable data — anyone can open it.') + '>';
+    for (var pi = 0; pi < 8; pi++) {
+      sEn += '<rect class="vtok" x="' + (58 + pi * 44) + '" y="30" width="36" height="34" rx="7"/><text class="vtok-text" x="' + (76 + pi * 44) + '" y="52">' + (plainTxt[pi] || '·') + '</text>';
+    }
+    sEn += '</g>';
+    sEn += '<g data-at="0.3"' + hot('Key', 'The key scrambles readable text into ciphertext.') + '>';
+    sEn += '<path class="vline" data-draw d="M230 72v14M230 134v14"/>';
+    sEn += '<circle class="vshieldcore" cx="230" cy="104" r="24"/>';
+    sEn += '<circle cx="230" cy="99" r="5.5" fill="var(--surface)"/><rect x="227.5" y="103" width="5" height="10" rx="2.5" fill="var(--surface)"/>';
+    sEn += '</g>';
+    sEn += '<g class="vcipher" data-at="0.58"' + hot('Ciphertext', 'Scrambled output — meaningless without the key.') + '>';
+    for (var ci2 = 0; ci2 < 8; ci2++) {
+      sEn += '<rect class="vtok" x="' + (58 + ci2 * 44) + '" y="152" width="36" height="34" rx="7"/><text class="vtok-text" x="' + (76 + ci2 * 44) + '" y="174">' + (cipherTxt[ci2] || '·') + '</text>';
+    }
+    sEn += '</g>';
+    sEn += '<text class="vlabel" x="416" y="52">A→N</text><text class="vlabel" x="416" y="174">F→S</text>';
+    sEn += '</svg>';
+    return sEn;
+  }
+  if (type === 'monitor') {
+    var sMo = '<svg viewBox="0 0 460 210">';
+    var kpis = [['LATENCY', '42ms'], ['ERROR RATE', '0.3%'], ['UPTIME', '99.9%']];
+    kpis.forEach(function (kp, ki) {
+      var x0 = 30 + ki * 140;
+      sMo += '<g data-at="' + (0.1 + ki * 0.12).toFixed(2) + '"' + hot(kp[0], 'Live ' + kp[0].toLowerCase() + ': ' + kp[1] + '. Compared against the alert threshold.') + '>' +
+        '<rect class="vcard" x="' + x0 + '" y="16" width="126" height="46" rx="9"/>' +
+        '<text class="vcard-small" x="' + (x0 + 63) + '" y="34" text-anchor="middle" style="text-anchor:middle">' + kp[0] + '</text>' +
+        '<text class="vcard-text" x="' + (x0 + 63) + '" y="52">' + kp[1] + '</text></g>';
+    });
+    sMo += '<path class="vaxis" d="M42 78V176H432"/>';
+    sMo += '<path class="vline" data-draw d="M42 158C90 150 112 122 152 134S222 152 262 112S332 98 372 120S412 132 432 106"/>';
+    sMo += '<line class="vthresh" data-thresh x1="42" y1="126" x2="432" y2="126"/>';
+    sMo += '<g data-at="0.72"' + hot('Alert rule', 'When the line crosses the threshold, the team gets paged.') + '>' +
+      '<rect class="vstage" data-pill x="322" y="84" width="104" height="26" rx="13"/>' +
+      '<text class="vstage-text" data-pilltext x="374" y="102">NOMINAL</text></g>';
+    sMo += '<text class="vlabel" x="60" y="196">SIGNAL</text><text class="vlabel" x="404" y="196">THRESHOLD</text>';
+    sMo += '</svg>';
+    return sMo;
+  }
+  if (type === 'graph') {
+    var gn = [[230, 105, 'CORE', 30], [80, 52, 'USER', 25], [386, 48, 'DOC', 25], [66, 158, 'TAG', 25], [230, 184, 'DATE', 24], [398, 160, 'AUTH', 25], [142, 105, 'ORG', 24]];
+    var sG = '<svg viewBox="0 0 460 210">';
+    gn.slice(1).forEach(function (n) {
+      sG += '<path class="vlink" data-draw d="M230 105' + 'L' + n[0] + ' ' + n[1] + '"/>';
+    });
+    sG += '<path class="vlink" data-draw d="M80 52L142 105M386 48L398 160"/>';
+    gn.forEach(function (n, ni) {
+      sG += '<g data-at="' + (0.1 + ni * 0.1).toFixed(2) + '"' + hot(n[2], ni === 0 ? 'The central entity everything connects to.' : 'Linked entity — relationships are what make a graph useful.') + ' data-node="' + ni + '">' +
+        '<circle class="vloopdot" cx="' + n[0] + '" cy="' + n[1] + '" r="' + n[3] + '"/>' +
+        '<text class="vloop-text" x="' + n[0] + '" y="' + (n[1] + 4) + '">' + n[2] + '</text></g>';
+    });
+    sG += '<text class="vlabel" x="230" y="24">KNOWLEDGE GRAPH · CLICK A NODE</text></svg>';
+    return sG;
+  }
+  if (type === 'rl') {
+    var sR = '<svg viewBox="0 0 460 210">';
+    sR += '<path class="vline" data-draw d="M164 86C216 58 250 58 296 84"/>';
+    sR += '<text class="vlabel" x="230" y="58">ACTION</text>';
+    sR += '<path class="vline" data-draw d="M296 128C250 154 216 154 164 126"/>';
+    sR += '<text class="vlabel" x="230" y="170">STATE + REWARD</text>';
+    sR += '<g data-at="0.1" data-rl="0"' + hot('Agent', 'Chooses an action from its current policy.') + '><rect class="vcard" x="40" y="76" width="120" height="60" rx="12"/><text class="vcard-text" x="100" y="111">AGENT</text></g>';
+    sR += '<g data-at="0.28" data-rl="2"' + hot('Environment', 'The world the agent acts on — a game, a market, a server.') + '><rect class="vcard" x="300" y="76" width="124" height="60" rx="12"/><text class="vcard-text" x="362" y="111">ENVIRONMENT</text></g>';
+    sR += '<g data-at="0.55" data-rl="1"' + hot('Reward', 'A score for what just happened — the signal learning rides on.') + '><path class="vstar" d="M230 86 235 98.1 248.1 99.1 238.1 107.6 241.2 120.4 230 113.5 218.8 120.4 221.9 107.6 211.9 99.1 225 98.1Z"/></g>';
+    sR += '<text class="vlabel" x="230" y="197">ACT · OBSERVE · UPDATE</text></svg>';
+    return sR;
+  }
+  if (type === 'memory') {
+    var sM = '<svg viewBox="0 0 460 210">';
+    sM += '<g data-at="0.08"' + hot('Context window', 'Everything the model can see right now.') + '><rect class="vstage" x="36" y="58" width="388" height="78" rx="12"/><text class="vlabel" x="230" y="48">CONTEXT WINDOW</text></g>';
+    for (var mi = 0; mi < 16; mi++) {
+      sM += '<rect class="vtok" data-mem="' + mi + '" x="' + (48 + mi * 23.5) + '" y="74" width="19" height="46" rx="5" style="opacity:.14"/>';
+    }
+    for (var oi = 0; oi < 3; oi++) {
+      sM += '<g data-drop="' + oi + '" style="opacity:0"><rect class="vtok" x="' + (436 + oi * 4) + '" y="' + (78 + oi * 16) + '" width="16" height="13" rx="4" style="opacity:.55"/></g>';
+    }
+    sM += '<text class="vlabel" x="230" y="168">OLD TOKENS FALL OUT AS NEW ONES ARRIVE</text>';
+    sM += '<text class="vlabel" x="230" y="196">DRAG THE CONTEXT SIZE</text></svg>';
+    return sM;
   }
   if (type === 'flow') {
     return '<svg viewBox="0 0 460 200">' +
@@ -1024,13 +1190,13 @@ function videoVisualMarkup(type, lv) {
   var layers = [[50,[55,105,155]],[190,[45,85,115,160]],[330,[70,130]],[415,[100]]];
   var sn = '<svg viewBox="0 0 460 210">';
   layers.forEach(function (L, li3) {
-    sn += '<g' + hot(['Input layer','Hidden layers','Hidden layers','Output layer'][li3], ['Raw features enter here.','Layers transform patterns into richer features.','Deeper layers build abstract concepts.','The prediction leaves here.'][li3]) + '>' +
+    sn += '<g data-at="' + (0.08 + li3 * 0.2).toFixed(2) + '"' + hot(['Input layer','Hidden layers','Hidden layers','Output layer'][li3], ['Raw features enter here.','Layers transform patterns into richer features.','Deeper layers build abstract concepts.','The prediction leaves here.'][li3]) + '>' +
       L[1].map(function (y) { return '<circle class="vnode" cx="' + L[0] + '" cy="' + y + '" r="9"/>'; }).join('') + '</g>';
   });
   layers.slice(0, 3).forEach(function (L, li4) {
     L[1].forEach(function (y) {
       layers[li4 + 1][1].forEach(function (y2) {
-        if ((y + y2 + li4) % 3 !== 0) sn += '<line class="vedge" data-draw x1="' + L[0] + '" y1="' + y + '" x2="' + layers[li4 + 1][0] + '" y2="' + y2 + '"/>';
+        if ((y + y2 + li4) % 3 !== 0) sn += '<line class="vedge" data-draw data-at="' + (0.26 + li4 * 0.2).toFixed(2) + '" x1="' + L[0] + '" y1="' + y + '" x2="' + layers[li4 + 1][0] + '" y2="' + y2 + '"/>';
       });
     });
   });
@@ -1041,6 +1207,11 @@ function videoVisualMarkup(type, lv) {
 }
 
 function applyVisualProgress(box, scene, p) {
+  /* Progressive build: parts of the diagram appear as narration advances */
+  var ats = box.querySelectorAll('[data-at]');
+  for (var ai = 0; ai < ats.length; ai++) {
+    ats[ai].classList.toggle('vis-on', p >= parseFloat(ats[ai].getAttribute('data-at') || '0') * 0.72);
+  }
   var draws = box.querySelectorAll('[data-draw]');
   for (var i = 0; i < draws.length; i++) {
     var d = draws[i];
@@ -1102,6 +1273,32 @@ function applyVisualProgress(box, scene, p) {
   if (sweep) {
     var sz = 34 + vx * 56;
     sweep.setAttribute('width', sz); sweep.setAttribute('height', sz);
+  }
+  /* Monitor: threshold line + alert pill follow the slider */
+  var thresh = box.querySelector('[data-thresh]');
+  if (thresh) {
+    var ty = 80 + (1 - vx) * 96;
+    thresh.setAttribute('y1', ty); thresh.setAttribute('y2', ty);
+    var pill = box.querySelector('[data-pill]'), pt = box.querySelector('[data-pilltext]');
+    var isAlert = ty > 130;
+    if (pt && pt.textContent !== (isAlert ? 'ALERT' : 'NOMINAL')) {
+      pt.textContent = isAlert ? 'ALERT' : 'NOMINAL';
+      pt.style.fill = isAlert ? '#ff8a8a' : '';
+      if (pill) pill.classList.toggle('alert', isAlert);
+    }
+  }
+  /* Memory: context fill + overflowing tokens falling out */
+  var mem = box.querySelectorAll('[data-mem]');
+  if (mem.length) {
+    var lit = Math.round(vx * mem.length);
+    for (var mm = 0; mm < mem.length; mm++) mem[mm].style.opacity = mm < lit ? .95 : .12;
+    var drops = box.querySelectorAll('[data-drop]');
+    for (var dd = 0; dd < drops.length; dd++) {
+      var over = lit < mem.length;
+      drops[dd].style.opacity = over ? 1 : 0;
+      var fall = over ? 6 + p * (16 + dd * 9) : 0;
+      drops[dd].setAttribute('transform', 'translate(' + (fall * 0.9) + ',' + fall + ') rotate(' + (fall * 2.4) + ' 444 ' + (84 + dd * 16) + ')');
+    }
   }
 }
 
@@ -1199,10 +1396,41 @@ function startVideo(lv) {
   var speaking = false, narrationDone = false, utteranceStarted = false, lastTick = Date.now();
   var currentUtterance = null;
   var myToken = ++videoToken;
-  var lastWord = -1, wasPlaying = null, loopStep = 0;
+  var lastWord = -1, wasPlaying = null, loopStep = 0, rlStep = -1;
 
+  var conceptKeys = detectLogos(lv.title + ' ' + (lv.points || []).join(' ') + ' ' + (w ? w.name + ' ' + (w.desc || '') : ''), 3);
+  if (!conceptKeys.length) conceptKeys = [(w && w.category === 'Cloud') ? 'cloud' : (w && w.category === 'Security') ? 'shield' : 'neural'];
+  var conceptHtml = conceptKeys.map(function (k) {
+    return '<span class="cc" title="' + esc(logoLabel(k)) + '">' + logoSvg(k) + '<small>' + esc(logoLabel(k)) + '</small></span>';
+  }).join('');
   var stage = $('#videoStage'), captions = $('#videoCaptions');
   var fill = $('#vFill'), timeEl = $('#vTime'), playBtn = $('#vPlay'), voiceBtn = $('#vVoice'), speedBtn = $('#vSpeed');
+
+  /* Segmented scene timeline (chapter dividers + hover preview) */
+  var track = $('#vProgress');
+  if (track) {
+    track.innerHTML = '<i id="vFill"></i>' + scenes.map(function (s, si) {
+      var L = (s.start / total * 100).toFixed(2);
+      var W = (s.duration / total * 100).toFixed(2);
+      return (si ? '<u class="vseg" style="left:' + L + '%"></u>' : '') +
+        '<b class="vchap" data-scene="' + si + '" style="left:' + L + '%;width:' + W + '%" title="' + esc(s.title) + '"></b>';
+    }).join('') + '<em class="vhover" id="vHover"></em>';
+    fill = $('#vFill');
+    track.addEventListener('mousemove', function (e) {
+      var r = track.getBoundingClientRect();
+      var frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      var s = scenes[sceneIndexAt(frac * total)];
+      var hv = $('#vHover');
+      if (hv) {
+        hv.textContent = fmtTime(s.start) + ' · ' + s.kicker.replace(/^\d+ · /, '') + ' — ' + s.title;
+        hv.style.left = ((e.clientX - r.left) / r.width * 100) + '%';
+        hv.classList.add('on');
+      }
+    });
+    track.addEventListener('mouseleave', function () {
+      var hv = $('#vHover'); if (hv) hv.classList.remove('on');
+    });
+  }
   if (w) stage.style.setProperty('--vdom', w.color);
   stage.classList.add('domain-' + ((w && w.category) || 'AI').toLowerCase());
 
@@ -1252,7 +1480,9 @@ function startVideo(lv) {
         tokens: v < 30 ? 'Low temperature: picks the most likely token every time.' : v < 75 ? 'Moderate temperature: some variety, mostly safe.' : 'High temperature: creative, unpredictable tokens.',
         vectors: v < 35 ? 'Loose matches included — broader, noisier results.' : 'Balanced threshold — good matches only.',
         rag: v < 35 ? 'More chunks included — richer context, more noise.' : 'Strict threshold — only strong evidence reaches the answer.',
-        cnn: 'Filter size ' + (v < 34 ? '3×3 — fine details.' : v < 67 ? '5×5 — balanced patterns.' : '7×7 — broad shapes.')
+        cnn: 'Filter size ' + (v < 34 ? '3×3 — fine details.' : v < 67 ? '5×5 — balanced patterns.' : '7×7 — broad shapes.'),
+        monitor: v < 35 ? 'Loose threshold — nearly everything pages the team.' : v < 70 ? 'Balanced — real incidents still alert.' : 'Strict — only major spikes trigger an alert.',
+        memory: v < 35 ? 'Tiny window — older tokens fall out fast.' : v < 70 ? 'Healthy window — key context is retained.' : 'Huge window — everything is kept, but cost grows.'
       };
       setDetail(slider.dataset.label || 'Explore', notes[scene.art] || 'Adjusted. Watch the diagram respond.');
       updateProgress();
@@ -1268,6 +1498,16 @@ function startVideo(lv) {
         } else if (act === 'shield') {
           var on = stage.classList.toggle('shield-on');
           setDetail(on ? 'Shield raised' : 'Shield lowered', on ? 'Threats are blocked at the wall.' : 'Threats can now reach the core. Raise the shield.');
+        } else if (act === 'encrypt') {
+          var encOn = stage.classList.toggle('enc-on');
+          setDetail(encOn ? 'Encrypted' : 'Plaintext', encOn ? 'Ciphertext only — the key is required to read it.' : 'Readable data. Encrypt it before it leaves the wire.');
+        } else if (act === 'step' && scene.art === 'rl') {
+          rlStep = (rlStep + 1) % 3;
+          Array.prototype.forEach.call(stage.querySelectorAll('[data-rl]'), function (n) {
+            n.classList.toggle('active', Number(n.dataset.rl) === rlStep);
+          });
+          var rlNames = ['Agent', 'Reward', 'Environment'];
+          setDetail(rlNames[rlStep], ['The policy picks an action.', 'The reward scores what just happened.', 'The world responds with a new state.'][rlStep]);
         } else if (act === 'step') {
           loopStep = (loopStep + 1) % 4;
           Array.prototype.forEach.call(stage.querySelectorAll('.vloopnode'), function (n, ni) { n.classList.toggle('active', ni === loopStep); });
@@ -1315,7 +1555,10 @@ function startVideo(lv) {
     stage.dataset.vx = scene.slider ? String(scene.slider[1] / 100) : '.7';
     stage.dataset.sceneIndex = String(i);
     stage.classList.remove('shield-on');
-    stage.innerHTML = '<div class="scene-top"><span class="scene-kicker">' + esc(scene.kicker) + '</span><span class="scene-index">' + (i + 1) + ' / ' + scenes.length + '</span></div>' +
+    stage.innerHTML = '<img class="stage-mark" src="logo.svg?v=seal2" alt=""/>' +
+      '<div class="scene-top"><span class="scene-kicker">' + esc(scene.kicker) + '</span>' +
+      (conceptHtml ? '<span class="scene-concepts">' + conceptHtml + '</span>' : '') +
+      '<span class="scene-index">' + (i + 1) + ' / ' + scenes.length + '</span></div>' +
       '<div class="viz viz-enter" id="vizBox">' + videoVisualMarkup(scene.art, lv) + '</div>' +
       '<h3 class="scene-title">' + esc(scene.title) + '</h3>' +
       toolsHtml;
@@ -1335,6 +1578,11 @@ function startVideo(lv) {
       loopStep = 0;
       Array.prototype.forEach.call(stage.querySelectorAll('.vloopnode'), function (n, ni) { n.classList.toggle('active', ni === 0); });
     }
+    if (scene.art === 'rl') {
+      rlStep = -1;
+      Array.prototype.forEach.call(stage.querySelectorAll('[data-rl]'), function (n) { n.classList.remove('active'); });
+    }
+    if (scene.art === 'encrypt') stage.classList.remove('enc-on');
   }
   function updateProgress() {
     var scene = scenes[i];
@@ -1351,8 +1599,8 @@ function startVideo(lv) {
     var shown = scene.start + Math.min(sceneElapsed, scene.duration);
     fill.style.width = (shown / total * 100) + '%';
     timeEl.textContent = fmtTime(shown) + ' / ' + fmtTime(total);
-    playBtn.textContent = playing ? '❚❚' : '▶';
-    voiceBtn.textContent = voiceOn ? '🔊' : '🔇';
+    playBtn.innerHTML = playing ? ic('pause') : ic('play');
+    voiceBtn.innerHTML = voiceOn ? ic('voice') : ic('mute');
     speedBtn.textContent = speed + '×';
     stage.classList.toggle('is-paused', !playing);
     var svg = stage.querySelector('.viz svg');
@@ -1774,8 +2022,12 @@ function renderCerts() {
     });
     var pct = total ? Math.round(done / total * 100) : 0;
     var certOk = canAccessPlan(c.plan || 'free');
+    var vKeys = detectLogos(c.code + ' ' + c.name + ' ' + (c.audience || ''), 1);
+    if (!vKeys.length) vKeys = [(c.domain === 'Cloud' ? 'cloud' : c.domain === 'Security' ? 'shield' : 'cert')];
     h += '<article class="cert-card' + (certOk ? '' : ' locked') + '" style="--cc:' + c.color + '">';
-    h += '<div class="cert-head"><div class="cert-code">' + esc(c.code) + '</div><span class="domain-tag domain-' + (c.domain || 'AI').toLowerCase() + '">' + (c.domain || 'AI') + '</span><span class="cert-level">' + planChip(c.plan || 'free') + '</span></div>';
+    h += '<div class="cert-head"><span class="cert-left">' +
+      (vKeys.length ? '<span class="cert-vendor" title="' + esc(logoLabel(vKeys[0])) + '">' + logoSvg(vKeys[0]) + '</span>' : '') +
+      '<span class="cert-code">' + esc(c.code) + '</span></span><span class="domain-tag domain-' + (c.domain || 'AI').toLowerCase() + '">' + (c.domain || 'AI') + '</span><span class="cert-level">' + planChip(c.plan || 'free') + '</span></div>';
     h += '<h3>' + esc(c.name) + '</h3>';
     h += '<p class="cert-audience">' + esc(c.audience) + '</p>';
     h += '<p class="cert-desc">' + esc(c.desc) + '</p>';
