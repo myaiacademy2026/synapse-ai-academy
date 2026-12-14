@@ -713,6 +713,8 @@ function openLesson(id) {
   h += '<div class="video-player">' +
        '<div class="video-stage" id="videoStage"></div>' +
        '<div class="video-captions" id="videoCaptions"></div>' +
+       '<div class="viz-detail" id="vizDetail"><b>Explore</b><span>Click parts of the diagram to learn more.</span></div>' +
+       '<div class="scene-dots" id="sceneDots"></div>' +
        '<div class="video-controls">' +
        '<button id="vPlay" title="Play / pause">▶</button>' +
        '<button id="vPrev" title="Previous scene">⏮</button>' +
@@ -722,6 +724,7 @@ function openLesson(id) {
        '<button id="vVoice" title="Toggle narration">🔊</button>' +
        '<button id="vSpeed" class="wide" title="Playback speed">1×</button>' +
        '<button id="vPdf" class="wide pdf" title="Download PDF summary">PDF ↓</button>' +
+       '<button id="vFull" class="wide" title="Fullscreen">⛶</button>' +
        '</div>' +
        '<div class="transcript-panel" id="transcriptPanel">' +
        '<div class="transcript-head"><b>Transcript</b><span><button id="copyTranscript">Copy</button><button id="downloadTranscript">Download PDF</button></span></div>' +
@@ -769,42 +772,241 @@ function fmtTime(ms) {
   return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
 }
 
+function detectVisualArt(lv, w) {
+  var hay = ((w && (w.id + ' ' + w.name + ' ' + (w.category || ''))) || '') + ' ' + lv.title + ' ' + (lv.points || []).join(' ');
+  hay = hay.toLowerCase();
+  if (/agent|tool.call|react|planning|multi-agent/.test(hay)) return 'agent';
+  if (/rag|retriev|vector search|chunk|rerank/.test(hay)) return 'rag';
+  if (/attention|transformer|multi-head|positional|q,k|query.*key/.test(hay)) return 'attention';
+  if (/token|prompt|context window|llm|language model|in-context|few-shot/.test(hay)) return 'tokens';
+  if (/cnn|convol|image|vision|detect|segment|filter/.test(hay)) return 'cnn';
+  if (/embedding|vector|cluster|pca|similarit|cosine|nearest/.test(hay)) return 'vectors';
+  if (/gradient|loss|learning rate|optimizer|adam|sgd|descent/.test(hay)) return 'chart';
+  if (/matrix|eigen|linear algebra|dot product|multiplying/.test(hay)) return 'matrix';
+  if (/pipeline|etl|feature store|workflow|ci\/cd|deployment|monitoring|drift/.test(hay)) return 'pipeline';
+  if (/firewall|threat|vulnerab|penetration|malware|forensic|soc|siem|incident|zero trust|encrypt/.test(hay)) return 'shield';
+  if (/cloud|aws|azure|gcp|kubernetes|docker|terraform|vpc|ec2|s3|lambda/.test(hay) || (w && w.category === 'Cloud')) return 'cloud';
+  if (/security|iam|identity|access control|compliance|governance/.test(hay) || (w && w.category === 'Security')) return 'shield';
+  if (/neural|neuron|backprop|perceptron|activation|layer/.test(hay)) return 'neural';
+  return (w && w.category === 'Cloud') ? 'cloud' : (w && w.category === 'Security') ? 'shield' : 'neural';
+}
+
+var VIZ_UI = {
+  neural:  { slider:['Signal strength',70,'%'], actions:[['pulse','Pulse signal']], hint:'Click a layer to explore it', detail:'Signal flows forward through layers. Click a layer.' },
+  attention:{ slider:null, actions:[['focus','Shift focus']], hint:'Click a token to focus attention', detail:'Click a token — watch which connections light up.' },
+  cnn:     { slider:['Filter size',50,'%'], actions:[['pulse','Sweep filter']], hint:'Drag the slider to change the filter', detail:'A filter sweeps the image and builds feature maps.' },
+  chart:   { slider:['Learning rate',35,'%'], actions:[['pulse','Take a step']], hint:'Drag the learning-rate slider', detail:'Too small crawls, too large overshoots. Find the sweet spot.' },
+  vectors: { slider:['Similarity threshold',55,'%'], actions:[['pulse','Find neighbours']], hint:'Drag the threshold slider', detail:'Raise the threshold to keep only the closest matches.' },
+  pipeline:{ slider:null, actions:[['pulse','Run pipeline']], hint:'Click a stage to see its job', detail:'Data moves stage by stage. Click a stage.' },
+  cloud:   { slider:null, actions:[['pulse','Traffic pulse']], hint:'Click a layer of the stack', detail:'Cloud stacks layers: global edge → region → compute → data.' },
+  shield:  { slider:null, actions:[['shield','Toggle shield']], hint:'Toggle the shield to block the threat', detail:'Threats hit the wall. Raise the shield to block them.' },
+  agent:   { slider:null, actions:[['step','Step the loop']], hint:'Step through the agent loop', detail:'Agents loop: observe, plan, act, reflect — then repeat.' },
+  rag:     { slider:['Relevance threshold',55,'%'], actions:[['pulse','Retrieve']], hint:'Drag the relevance threshold', detail:'Only chunks above the threshold reach the answer.' },
+  matrix:  { slider:null, actions:[['pulse','Multiply']], hint:'Watch the result fill in', detail:'Each output cell is a dot product of a row and a column.' },
+  tokens:  { slider:['Temperature',40,'%'], actions:[['pulse','Generate']], hint:'Drag the temperature slider', detail:'Low temperature picks the safest token. High explores.' },
+  orbit:   { slider:null, actions:[['pulse','Spin']], hint:'Rotate around the core idea', detail:'One core idea, many supporting angles.' },
+  book:    { slider:null, actions:[['pulse','Replay']], hint:'Recap the key ideas', detail:'The ideas worth remembering from this lesson.' },
+  flow:    { slider:['Signal strength',70,'%'], actions:[['pulse','Send signal']], hint:'Follow the signal', detail:'Input becomes output step by step.' },
+  cells:   { slider:['Coverage',60,'%'], actions:[['pulse','Sweep']], hint:'Watch the sweep cover the grid', detail:'Scanning reveals structure piece by piece.' }
+};
+
 function buildStoryboard(lv) {
+  var w = WORLDS.filter(function (x) { return x.id === lv.world; })[0];
   var p = lv.points || [];
   var dd = (lv.deepDive && lv.deepDive[0]) || { title:'Deep dive', text:(p[0] || '') + ' ' + (p[1] || '') };
+  var main = detectVisualArt(lv, w);
+  var secondaryMap = { neural:'chart', attention:'tokens', cnn:'vectors', chart:'matrix', vectors:'rag', pipeline:'neural', cloud:'pipeline', shield:'pipeline', agent:'pipeline', rag:'vectors', matrix:'chart', tokens:'attention', orbit:'flow', book:'neural', flow:'neural', cells:'neural' };
+  var secondary = secondaryMap[main] || 'flow';
   var raw = [
-    { kicker:'01 · Introduction', title:lv.title, text:lv.intro, art:'network', icon:'✦' },
-    { kicker:'02 · Core concept', title:p[0] || 'Core idea', text:(p[1] || '') + ' ' + (p[2] || ''), art:'flow', icon:'◇' },
-    { kicker:'03 · In practice', title:p[2] || 'Applied example', text:(p[3] || '') + ' ' + (lv.analogy || ''), art:'cells', icon:'▦' },
+    { kicker:'01 · Introduction', title:lv.title, text:lv.intro, art:main, icon:'✦' },
+    { kicker:'02 · Core concept', title:p[0] || 'Core idea', text:(p[1] || '') + ' ' + (p[2] || ''), art:main, icon:'◇' },
+    { kicker:'03 · In practice', title:p[2] || 'Applied example', text:(p[3] || '') + ' ' + (lv.analogy || ''), art:secondary, icon:'▦' },
     { kicker:'04 · Deep dive', title:dd.title, text:dd.text, art:'orbit', icon:'◎' },
     { kicker:'05 · Recap', title:'Key takeaways', text:'Remember: ' + p.join('. ') + '.', art:'book', icon:'❯' }
   ];
   var elapsed = 0;
-  return raw.map(function (s) {
+  return raw.map(function (s, idx) {
     var words = (s.text || '').split(/\s+/).length;
     var dur = Math.max(4800, Math.min(14000, words * 360 + 2200));
-    var scene = { kicker:s.kicker, title:s.title, text:s.text, art:s.art, icon:s.icon, duration:dur, start:elapsed };
+    var ui = VIZ_UI[s.art] || VIZ_UI.flow;
+    var scene = { kicker:s.kicker, title:s.title, text:s.text, art:s.art, icon:s.icon, duration:dur, start:elapsed, index:idx, slider:ui.slider, actions:ui.actions, hint:ui.hint, detail:ui.detail };
     elapsed += dur;
     return scene;
   });
 }
 
-function videoVisualMarkup(type) {
+function hot(title, desc) {
+  return ' data-hot-title="' + esc(title).replace(/"/g, '&quot;') + '" data-hot-desc="' + esc(desc).replace(/"/g, '&quot;') + '"';
+}
+
+function videoVisualMarkup(type, lv) {
+  var title = (lv && lv.title) || 'Lesson';
+  var words = title.replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  if (type === 'attention') {
+    var toks = words.slice(0, 5);
+    if (toks.length < 3 && lv && lv.points && lv.points[0]) toks = lv.points[0].replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 5);
+    if (toks.length < 3) toks = ['Input','Context','Query','Key','Output'].slice(0, 5);
+    var bw = 74, gap = 10, totalW = toks.length * bw + (toks.length - 1) * gap, x0 = 230 - totalW / 2;
+    var s = '<svg viewBox="0 0 460 210">';
+    toks.forEach(function (tok, ti) {
+      var x = x0 + ti * (bw + gap);
+      s += '<path class="varc" data-arc="' + ti + '" d="M' + (x + bw / 2) + ' 92 Q 230 190 ' + (230 + (ti - 2) * 14) + ' 158" fill="none"/>';
+    });
+    toks.forEach(function (tok, ti) {
+      var x = x0 + ti * (bw + gap);
+      s += '<g' + hot('Token: ' + tok, 'Attention from "' + tok + '" lights up. Every token can look at every other token — that is the core idea.') + '><rect class="vtok" data-token="' + ti + '" x="' + x + '" y="58" width="' + bw + '" height="34" rx="17"/><text class="vtok-text" x="' + (x + bw / 2) + '" y="79">' + esc(tok.slice(0, 9)) + '</text></g>';
+    });
+    s += '<circle class="vcore" cx="230" cy="165" r="22"/><text class="vlabel" x="230" y="200">FOCUS</text>';
+    s += '<circle class="vdot" r="5"><animateMotion dur="1.6s" repeatCount="indefinite" path="M' + (x0 + bw / 2) + ' 92 Q 230 190 230 158"/></circle></svg>';
+    return s;
+  }
+  if (type === 'cnn') {
+    var s2 = '<svg viewBox="0 0 460 210">';
+    for (var r = 0; r < 5; r++) for (var c = 0; c < 5; c++) {
+      var on = ((r * 5 + c) % 3 === 0);
+      s2 += '<rect class="vcell" data-cell x="' + (36 + c * 26) + '" y="' + (38 + r * 26) + '" width="20" height="20" rx="4" style="opacity:' + (on ? .9 : .25) + '"/>';
+    }
+    s2 += '<path class="vline" data-draw d="M180 110H215"/>';
+    s2 += '<g class="vsweepwrap"><rect class="vsweep" data-sweep x="30" y="32" width="56" height="56" rx="8" fill="none"><animateTransform attributeName="transform" type="translate" values="0 0; 96 0; 0 0" dur="2.8s" repeatCount="indefinite"/></rect></g>';
+    [0,1,2].forEach(function (m) {
+      var mx = 232 + m * 68;
+      for (var rr = 0; rr < 3; rr++) for (var cc = 0; cc < 3; cc++) {
+        var o = ((rr + cc + m) % 3 === 0) ? .95 : ((rr * cc + m) % 2 ? .45 : .18);
+        s2 += '<rect class="vcell" x="' + (mx + cc * 20) + '" y="' + (52 + rr * 20) + '" width="15" height="15" rx="4" style="opacity:' + o + '"/>';
+      }
+    });
+    s2 += '<text class="vlabel" x="100" y="192">IMAGE</text><text class="vlabel" x="330" y="192">FEATURE MAPS</text>';
+    s2 += '</svg>';
+    return s2;
+  }
+  if (type === 'chart') {
+    var steps = [[95,64],[132,94],[172,120],[212,140],[252,154],[292,158],[332,150],[368,142]];
+    var sc = '<svg viewBox="0 0 460 210">';
+    sc += '<path class="vaxis" d="M60 30V175H420"/><path class="vaxis" d="M60 175H420" opacity=".5"/>';
+    sc += '<path class="vline" data-draw d="M75 42C140 78 190 128 250 152C310 168 360 158 405 138"/>';
+    steps.forEach(function (pt, si) { sc += '<circle class="vstep" data-step="' + si + '" cx="' + pt[0] + '" cy="' + pt[1] + '" r="7"/>'; });
+    sc += '<circle class="vdot" r="6" data-dot/>';
+    sc += '<text class="vlabel" x="75" y="198">START</text><text class="vlabel" x="405" y="198">LOW LOSS</text></svg>';
+    return sc;
+  }
+  if (type === 'vectors') {
+    var sv = '<svg viewBox="0 0 460 210">';
+    var centers = [[110,70],[335,60],[255,150]];
+    var seed = 7;
+    function rnd() { seed = (seed * 37 + 11) % 1000; return seed / 1000; }
+    centers.forEach(function (cen, ci) {
+      for (var k = 0; k < 9; k++) {
+        var px = cen[0] + (rnd() - .5) * 95, py = cen[1] + (rnd() - .5) * 75;
+        var dist = Math.round(Math.hypot(px - 230, py - 105));
+        sv += '<circle class="vvec" data-dist="' + dist + '" cx="' + Math.round(px) + '" cy="' + Math.round(py) + '" r="6" data-cls="' + ci + '"/>';
+      }
+    });
+    sv += '<path d="M230 92 L238 105 L252 105 L241 113 L245 127 L230 119 L215 127 L219 113 L208 105 L222 105 Z" class="vstar"/>';
+    centers.forEach(function (cen) { sv += '<line class="vlink" data-link x1="230" y1="105" x2="' + cen[0] + '" y2="' + cen[1] + '"/>'; });
+    sv += '<text class="vlabel" x="230" y="192">QUERY · NEAREST NEIGHBOURS</text></svg>';
+    return sv;
+  }
+  if (type === 'pipeline') {
+    var labels = (lv && lv.world && WORLDS.find(function(x){return x.id===lv.world;})) || null;
+    var cat = labels ? (labels.category || 'AI') : 'AI';
+    var stages = cat === 'Cloud' ? ['Client','Edge','Gateway','Compute','Data','Monitor'] :
+                 cat === 'Security' ? ['Detect','Analyze','Contain','Eradicate','Recover','Learn'] :
+                 ['Collect','Clean','Features','Train','Evaluate','Deploy'];
+    var sp = '<svg viewBox="0 0 460 210">';
+    sp += '<path class="vline" data-draw d="M30 100H430"/>';
+    sp += '<circle class="vdot" r="6"><animateMotion dur="2.4s" repeatCount="indefinite" path="M30 100H430"/></circle>';
+    stages.forEach(function (st, si) {
+      var x = 24 + si * 71;
+      sp += '<g' + hot(st, 'Stage ' + (si + 1) + ' of 6: ' + st.toLowerCase() + '. Each stage hands a checked result to the next.') + '><rect class="vstage" data-stage="' + si + '" x="' + x + '" y="76" width="62" height="48" rx="9"/><text class="vstage-text" x="' + (x + 31) + '" y="105">' + esc(st) + '</text></g>';
+    });
+    sp += '<text class="vlabel" x="230" y="165">PIPELINE · CLICK A STAGE</text></svg>';
+    return sp;
+  }
+  if (type === 'cloud') {
+    var layers = [['Global edge','CDN · DNS · WAF'],['Region','VPC · routing · zones'],['Compute','VMs · containers · functions'],['Data','Object & DB storage'],['Identity','IAM · roles · keys']];
+    var scl = '<svg viewBox="0 0 460 210">';
+    layers.forEach(function (L, li2) {
+      var y = 22 + li2 * 36, wdt = 280 - li2 * 14, x = 230 - wdt / 2;
+      scl += '<g' + hot(L[0], L[1] + ' — a layer you can scale, secure and replace independently.') + '><rect class="vlayer" data-layer="' + li2 + '" x="' + x + '" y="' + y + '" width="' + wdt + '" height="28" rx="8"/><text class="vlayer-text" x="230" y="' + (y + 18) + '">' + esc(L[0]) + '</text></g>';
+    });
+    scl += '<circle class="vdot" r="5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M390 180V40"/></circle>';
+    scl += '<circle class="vdot" r="5"><animateMotion dur="1.8s" begin="-.9s" repeatCount="indefinite" path="M70 40V180"/></circle></svg>';
+    return scl;
+  }
+  if (type === 'shield') {
+    var ssh = '<svg viewBox="0 0 460 210">';
+    ssh += '<path class="vthreat" data-draw d="M28 55 C150 55 190 105 300 100"/>';
+    ssh += '<path class="vthreat" data-draw d="M28 165 C160 165 200 115 300 112"/>';
+    for (var br = 0; br < 4; br++) for (var bc = 0; bc < 3; bc++) {
+      ssh += '<rect class="vbrick" x="' + (318 + bc * 42) + '" y="' + (36 + br * 42) + '" width="36" height="32" rx="5"/>';
+    }
+    ssh += '<g' + hot('Shield', 'The shield layer blocks threats before they reach protected bricks. Toggle it below.') + '><path class="vshieldcore" d="M235 42 L272 56 V102 C272 132 256 152 235 164 C214 152 198 132 198 102 V56 Z"/></g>';
+    ssh += '<circle class="vdot" r="6" data-dot/>';
+    ssh += '<text class="vlabel" x="235" y="196">PROTECTED CORE</text></svg>';
+    return ssh;
+  }
+  if (type === 'agent') {
+    var nodes = [['Observe',230,32],['Plan',382,105],['Act',230,178],['Reflect',78,105]];
+    var sag = '<svg viewBox="0 0 460 210">';
+    sag += '<g data-ring><circle class="vorbit" cx="230" cy="105" r="82"/></g>';
+    sag += nodes.map(function (n, ni) {
+      return '<g class="vloopnode' + (ni === 0 ? ' active' : '') + '" data-loop="' + ni + '"' + hot(n[0], 'Agent step ' + (ni + 1) + ': ' + n[0].toLowerCase() + '. The loop repeats until the goal is met or a limit is reached.') + '><circle class="vloopdot" cx="' + n[1] + '" cy="' + n[2] + '" r="24"/><text class="vloop-text" x="' + n[1] + '" y="' + (n[2] + 4) + '">' + n[0] + '</text></g>';
+    }).join('');
+    sag += '<circle class="vcore" cx="230" cy="105" r="30"/><text class="vlabel" x="230" y="110">AGENT</text>';
+    sag += '<text class="vlabel" x="230" y="202">OBSERVE → PLAN → ACT → REFLECT</text></svg>';
+    return sag;
+  }
+  if (type === 'rag') {
+    var srg = '<svg viewBox="0 0 460 210">';
+    srg += '<g' + hot('Query','Your question becomes an embedding and searches the index.') + '><rect class="vcard" x="22" y="82" width="92" height="52" rx="10"/><text class="vcard-text" x="68" y="112">QUERY</text></g>';
+    srg += '<path class="vline" data-draw d="M118 108H168"/>';
+    [0.92, 0.71, 0.48].forEach(function (rel, ri) {
+      var y = 38 + ri * 52;
+      srg += '<g' + hot('Chunk ' + (ri + 1), 'Relevance ' + Math.round(rel * 100) + '%. Only chunks above the slider threshold are used.') + '><rect class="vcard vchunk" data-rel="' + rel + '" x="172" y="' + y + '" width="130" height="42" rx="9"/><rect class="vbar" data-bar="' + rel + '" x="182" y="' + (y + 30) + '" height="6" rx="3" width="' + Math.round(rel * 110) + '"/><text class="vcard-small" x="182" y="' + (y + 18) + '">Chunk ' + (ri + 1) + ' · ' + Math.round(rel * 100) + '%</text></g>';
+    });
+    srg += '<path class="vline" data-draw d="M306 108H336"/>';
+    srg += '<g' + hot('Answer','The model answers using only the retrieved chunks — and can cite them.') + '><rect class="vcard" x="340" y="72" width="100" height="72" rx="10"/><text class="vcard-text" x="390" y="112">ANSWER</text></g></svg>';
+    return srg;
+  }
+  if (type === 'matrix') {
+    var sm = '<svg viewBox="0 0 460 210">';
+    function mat(x, y, cols, rows, label) {
+      var out = '';
+      for (var r2 = 0; r2 < rows; r2++) for (var c2 = 0; c2 < cols; c2++) {
+        out += '<rect class="vcell" data-cell x="' + (x + c2 * 26) + '" y="' + (y + r2 * 26) + '" width="21" height="21" rx="5"/>';
+      }
+      out += '<text class="vlabel" x="' + (x + cols * 13) + '" y="' + (y + rows * 26 + 22) + '">' + label + '</text>';
+      return out;
+    }
+    sm += mat(52, 52, 3, 3, 'A · DATA') + mat(196, 52, 2, 3, 'B · WEIGHTS') + mat(330, 52, 2, 3, 'A × B');
+    sm += '<text class="vmat-op" x="165" y="102">×</text><text class="vmat-op" x="302" y="102">=</text>';
+    sm += '<path class="vline" data-draw d="M40 175H420"/></svg>';
+    return sm;
+  }
+  if (type === 'tokens') {
+    var toks2 = ((lv && lv.points && lv.points[0]) || 'Generate the next token').split(/\s+/).filter(Boolean).slice(0, 8);
+    if (toks2.length < 4) toks2 = ['The','model','predicts','the','next','token','here','.'];
+    var st2 = '<svg viewBox="0 0 460 210"><g class="vtokens">';
+    toks2.forEach(function (t, ti) {
+      var x = 30 + (ti % 4) * 108, y = 56 + Math.floor(ti / 4) * 58;
+      st2 += '<g' + hot('Token ' + (ti + 1) + ': ' + t, 'Temperature controls how adventurous token selection is.') + '><rect class="vtok" data-token="' + ti + '" x="' + x + '" y="' + y + '" width="96" height="38" rx="10"/><text class="vtok-text" x="' + (x + 48) + '" y="' + (y + 24) + '">' + esc(t.slice(0, 12)) + '</text></g>';
+    });
+    st2 += '</g><rect class="vcursor" x="30" y="172" width="10" height="22" rx="3"/><text class="vlabel" x="230" y="205">NEXT-TOKEN PREDICTION</text></svg>';
+    return st2;
+  }
   if (type === 'flow') {
     return '<svg viewBox="0 0 460 200">' +
       '<path class="vline" data-draw d="M40 100H420"/>' +
       '<circle class="vnode" cx="40" cy="100" r="8"/><circle class="vnode" cx="420" cy="100" r="8"/>' +
-      '<g data-move><rect class="vchip" x="-26" y="-16" width="52" height="32" rx="8"/><text class="vchip-text" x="0" y="5">IDEA</text></g>' +
+      '<circle class="vdot" r="7"><animateMotion dur="1.8s" repeatCount="indefinite" path="M40 100H420"/></circle>' +
       '<text class="vlabel" x="40" y="140">INPUT</text><text class="vlabel" x="420" y="140">OUTPUT</text></svg>';
   }
   if (type === 'cells') {
-    var cells = '';
-    for (var r = 0; r < 3; r++) {
-      for (var c = 0; c < 7; c++) {
-        cells += '<rect class="vcell" data-cell x="' + (60 + c * 49) + '" y="' + (42 + r * 46) + '" width="38" height="32" rx="6"/>';
-      }
+    var cells2 = '';
+    for (var r3 = 0; r3 < 3; r3++) for (var c3 = 0; c3 < 7; c3++) {
+      cells2 += '<rect class="vcell" data-cell x="' + (60 + c3 * 49) + '" y="' + (42 + r3 * 46) + '" width="38" height="32" rx="6"/>';
     }
-    return '<svg viewBox="0 0 460 200">' + cells + '<path class="vline" data-draw d="M40 176H420"/></svg>';
+    return '<svg viewBox="0 0 460 200">' + cells2 + '<path class="vline" data-draw d="M40 176H420"/><circle class="vdot" r="6"><animateMotion dur="2.2s" repeatCount="indefinite" path="M40 176H420"/></circle></svg>';
   }
   if (type === 'orbit') {
     return '<svg viewBox="0 0 460 200">' +
@@ -819,29 +1021,42 @@ function videoVisualMarkup(type) {
       '<path class="vline" data-draw d="M230 96V132"/>' +
       '<g class="vsparks" data-sparks><circle cx="150" cy="78" r="5"/><circle cx="310" cy="78" r="5"/><circle cx="230" cy="56" r="6"/></g></svg>';
   }
-  return '<svg viewBox="0 0 460 200">' +
-    '<path class="vline" data-draw d="M50 55C130 45 160 105 230 100M50 150C130 160 160 105 230 100"/>' +
-    '<path class="vline" data-draw d="M230 100C300 90 330 55 410 45M230 100C300 110 330 155 410 160"/>' +
-    '<circle class="vnode" cx="50" cy="55" r="7"/><circle class="vnode" cx="50" cy="150" r="7"/>' +
-    '<circle class="vnode" cx="230" cy="100" r="10"/><circle class="vnode" cx="410" cy="45" r="7"/><circle class="vnode" cx="410" cy="160" r="7"/>' +
-    '<circle class="vcore" cx="230" cy="100" r="30"/><circle class="vdot" cx="410" cy="45" r="6" data-dot/></svg>';
+  var layers = [[50,[55,105,155]],[190,[45,85,115,160]],[330,[70,130]],[415,[100]]];
+  var sn = '<svg viewBox="0 0 460 210">';
+  layers.forEach(function (L, li3) {
+    sn += '<g' + hot(['Input layer','Hidden layers','Hidden layers','Output layer'][li3], ['Raw features enter here.','Layers transform patterns into richer features.','Deeper layers build abstract concepts.','The prediction leaves here.'][li3]) + '>' +
+      L[1].map(function (y) { return '<circle class="vnode" cx="' + L[0] + '" cy="' + y + '" r="9"/>'; }).join('') + '</g>';
+  });
+  layers.slice(0, 3).forEach(function (L, li4) {
+    L[1].forEach(function (y) {
+      layers[li4 + 1][1].forEach(function (y2) {
+        if ((y + y2 + li4) % 3 !== 0) sn += '<line class="vedge" data-draw x1="' + L[0] + '" y1="' + y + '" x2="' + layers[li4 + 1][0] + '" y2="' + y2 + '"/>';
+      });
+    });
+  });
+  sn += '<circle class="vdot" r="5"><animateMotion dur="1.7s" repeatCount="indefinite" path="M50 105 C120 80 160 105 230 100 C300 95 350 100 415 100"/></circle>';
+  sn += '<circle class="vdot" r="4"><animateMotion dur="2.2s" begin="-.7s" repeatCount="indefinite" path="M50 55 C120 60 170 130 230 135 C300 140 350 115 415 100"/></circle>';
+  sn += '<text class="vlabel" x="50" y="195">INPUT</text><text class="vlabel" x="215" y="195">HIDDEN</text><text class="vlabel" x="415" y="195">OUTPUT</text></svg>';
+  return sn;
 }
 
 function applyVisualProgress(box, scene, p) {
   var draws = box.querySelectorAll('[data-draw]');
   for (var i = 0; i < draws.length; i++) {
     var d = draws[i];
-    var len = d.getTotalLength ? d.getTotalLength() : 300;
+    if (!d.dataset.len && d.getTotalLength) { try { d.dataset.len = d.getTotalLength(); } catch (e) {} }
+    var len = Number(d.dataset.len) || 300;
     d.style.strokeDasharray = len;
     d.style.strokeDashoffset = len * (1 - Math.min(1, p * 1.3));
   }
   var dot = box.querySelector('[data-dot]');
-  if (dot && draws.length && draws[0].getPointAtLength) {
-    var pt = draws[0].getPointAtLength(draws[0].getTotalLength() * p);
-    dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+  if (dot && draws.length && draws[0].getPointAtLength && draws[0].dataset.len) {
+    try {
+      var totalLen = Number(draws[0].dataset.len);
+      var pt = draws[0].getPointAtLength(totalLen * Math.min(1, p * 1.15));
+      dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+    } catch (e) {}
   }
-  var mover = box.querySelector('[data-move]');
-  if (mover) mover.setAttribute('transform', 'translate(' + (40 + p * 380) + ',100)');
   var ring = box.querySelector('[data-ring]');
   if (ring) ring.setAttribute('transform', 'rotate(' + p * 180 + ' 230 100)');
   var od = box.querySelector('[data-orbitdot]');
@@ -857,6 +1072,37 @@ function applyVisualProgress(box, scene, p) {
   }
   var sparks = box.querySelectorAll('[data-sparks] circle');
   for (var s = 0; s < sparks.length; s++) sparks[s].style.opacity = .25 + .75 * Math.abs(Math.sin(p * Math.PI * 2 + s));
+  var bars = box.querySelectorAll('[data-bar]');
+  for (var b = 0; b < bars.length; b++) {
+    var full = Number(bars[b].getAttribute('width')) || 110;
+    if (!bars[b].dataset.full) bars[b].dataset.full = full;
+    bars[b].setAttribute('width', Math.max(4, Number(bars[b].dataset.full) * Math.min(1, p * 1.4)));
+  }
+  var vx = parseFloat(box.dataset.vx || '.7');
+  var steps = box.querySelectorAll('[data-step]');
+  if (steps.length) {
+    var showSteps = vx < .33 ? 3 : vx < .66 ? 5 : steps.length;
+    for (var si = 0; si < steps.length; si++) steps[si].style.opacity = si < showSteps ? .95 : .12;
+  }
+  var vecs = box.querySelectorAll('[data-dist]');
+  if (vecs.length) {
+    var thr = (1 - vx) * 160;
+    for (var vi = 0; vi < vecs.length; vi++) vecs[vi].style.opacity = Number(vecs[vi].dataset.dist) <= thr ? .95 : .14;
+  }
+  var chunks = box.querySelectorAll('[data-rel]');
+  if (chunks.length) {
+    for (var ci = 0; ci < chunks.length; ci++) chunks[ci].style.opacity = Number(chunks[ci].dataset.rel) >= vx * .75 ? 1 : .18;
+  }
+  var toks = box.querySelectorAll('.vtok[data-token]');
+  if (toks.length && scene.art === 'tokens') {
+    var lit = Math.max(1, Math.round(vx * toks.length));
+    for (var ti = 0; ti < toks.length; ti++) toks[ti].classList.toggle('on', ti < lit);
+  }
+  var sweep = box.querySelector('[data-sweep]');
+  if (sweep) {
+    var sz = 34 + vx * 56;
+    sweep.setAttribute('width', sz); sweep.setAttribute('height', sz);
+  }
 }
 
 /* Minimal dependency-free PDF writer */
@@ -953,48 +1199,167 @@ function startVideo(lv) {
   var speaking = false, narrationDone = false, utteranceStarted = false, lastTick = Date.now();
   var currentUtterance = null;
   var myToken = ++videoToken;
+  var lastWord = -1, wasPlaying = null, loopStep = 0;
 
   var stage = $('#videoStage'), captions = $('#videoCaptions');
   var fill = $('#vFill'), timeEl = $('#vTime'), playBtn = $('#vPlay'), voiceBtn = $('#vVoice'), speedBtn = $('#vSpeed');
+  if (w) stage.style.setProperty('--vdom', w.color);
+  stage.classList.add('domain-' + ((w && w.category) || 'AI').toLowerCase());
 
   function valid() { return myToken === videoToken; }
-  function fmtTimeLocal(ms) { return fmtTime(ms); }
   function sceneIndexAt(ms) {
     for (var s = scenes.length - 1; s >= 0; s--) if (ms >= scenes[s].start) return s;
     return 0;
+  }
+  function renderDots() {
+    var root = $('#sceneDots');
+    if (!root) return;
+    root.innerHTML = scenes.map(function (s, si) {
+      return '<button class="scene-dot' + (si === i ? ' active' : '') + '" data-scene="' + si + '" title="' + esc(s.title) + '"><span>' + (si + 1) + '</span><small>' + esc(s.kicker.replace(/^\d+ · /, '')) + '</small></button>';
+    }).join('');
+    Array.prototype.forEach.call(root.querySelectorAll('.scene-dot'), function (b) {
+      b.onclick = function () { enterScene(parseInt(b.dataset.scene, 10)); };
+    });
   }
   function renderTranscript() {
     var root = $('#transcriptList');
     if (!root) return;
     root.innerHTML = scenes.map(function (s, si) {
       return '<button class="transcript-line' + (si === i ? ' active' : '') + '" data-scene="' + si + '">' +
-        '<span class="tl-time">' + fmtTimeLocal(s.start) + '</span>' +
+        '<span class="tl-time">' + fmtTime(s.start) + '</span>' +
         '<span class="tl-copy"><b>' + esc(s.kicker.replace(/^\d+ · /, '')) + '</b>' + esc(s.text) + '</span></button>';
     }).join('');
     Array.prototype.forEach.call(root.querySelectorAll('.transcript-line'), function (b) {
       b.onclick = function () { var si = parseInt(b.dataset.scene, 10); seek(scenes[si].start); };
     });
+    renderDots();
+  }
+  function setDetail(title, desc) {
+    var d = $('#vizDetail');
+    if (d) d.innerHTML = '<b>' + esc(title) + '</b><span>' + esc(desc) + '</span>';
+  }
+  function wireVizTools(scene) {
+    var tools = stage.querySelector('.viz-tools');
+    if (!tools) return;
+    var slider = tools.querySelector('input[type="range"]');
+    if (slider) slider.addEventListener('input', function () {
+      var v = Number(slider.value);
+      stage.dataset.vx = String(v / 100);
+      var out = tools.querySelector('.viz-range-val');
+      if (out) out.textContent = slider.dataset.unit === '%' ? v + '%' : v;
+      var notes = {
+        chart: v < 25 ? 'Very small steps — safe, but slow to converge.' : v < 75 ? 'Balanced steps — steady progress downhill.' : 'Large steps — fast, but may overshoot the valley.',
+        tokens: v < 30 ? 'Low temperature: picks the most likely token every time.' : v < 75 ? 'Moderate temperature: some variety, mostly safe.' : 'High temperature: creative, unpredictable tokens.',
+        vectors: v < 35 ? 'Loose matches included — broader, noisier results.' : 'Balanced threshold — good matches only.',
+        rag: v < 35 ? 'More chunks included — richer context, more noise.' : 'Strict threshold — only strong evidence reaches the answer.',
+        cnn: 'Filter size ' + (v < 34 ? '3×3 — fine details.' : v < 67 ? '5×5 — balanced patterns.' : '7×7 — broad shapes.')
+      };
+      setDetail(slider.dataset.label || 'Explore', notes[scene.art] || 'Adjusted. Watch the diagram respond.');
+      updateProgress();
+    });
+    Array.prototype.forEach.call(tools.querySelectorAll('[data-vizact]'), function (b) {
+      b.onclick = function () {
+        var act = b.dataset.vizact;
+        var svg = stage.querySelector('.viz svg');
+        if (act === 'pulse') {
+          if (svg && svg.setCurrentTime) { try { svg.setCurrentTime(0); } catch (e) {} }
+          stage.classList.remove('viz-flash'); void stage.offsetWidth; stage.classList.add('viz-flash');
+          setDetail('Signal pulse', 'Watch the pulse travel through the diagram.');
+        } else if (act === 'shield') {
+          var on = stage.classList.toggle('shield-on');
+          setDetail(on ? 'Shield raised' : 'Shield lowered', on ? 'Threats are blocked at the wall.' : 'Threats can now reach the core. Raise the shield.');
+        } else if (act === 'step') {
+          loopStep = (loopStep + 1) % 4;
+          Array.prototype.forEach.call(stage.querySelectorAll('.vloopnode'), function (n, ni) { n.classList.toggle('active', ni === loopStep); });
+          var names = ['Observe','Plan','Act','Reflect'];
+          setDetail(names[loopStep], 'Agent step ' + (loopStep + 1) + ' of 4: ' + names[loopStep].toLowerCase() + '.');
+        } else if (act === 'focus') {
+          var toks = stage.querySelectorAll('.vtok[data-token]');
+          var cur = stage.querySelector('.vtok.focused');
+          var idx = cur ? (Number(cur.dataset.token) + 1) % Math.max(1, toks.length) : 0;
+          focusToken(idx);
+        }
+        updateProgress();
+      };
+    });
+    Array.prototype.forEach.call(stage.querySelectorAll('[data-hot-title]'), function (el) {
+      el.classList.add('hotspot');
+      el.addEventListener('click', function () {
+        Array.prototype.forEach.call(stage.querySelectorAll('[data-hot-title]'), function (x) { x.classList.remove('active'); });
+        el.classList.add('active');
+        if (el.dataset.loop !== undefined) loopStep = Number(el.dataset.loop);
+        setDetail(el.dataset.hotTitle || 'Explore', el.dataset.hotDesc || '');
+        var tok = el.querySelector('.vtok');
+        if (tok) focusToken(Number(tok.dataset.token));
+      });
+    });
+  }
+  function focusToken(idx) {
+    Array.prototype.forEach.call(stage.querySelectorAll('.vtok'), function (t, ti) { t.classList.toggle('focused', ti === idx); });
+    Array.prototype.forEach.call(stage.querySelectorAll('.varc'), function (a, ai) {
+      a.style.opacity = ai === idx ? '.95' : '.12';
+      a.style.strokeWidth = ai === idx ? '2.6' : '1.2';
+    });
+    var toks = stage.querySelectorAll('.vtok-text');
+    if (toks[idx]) setDetail('Focus: ' + toks[idx].textContent, 'Attention weights favour this token right now. Click another token to shift focus.');
   }
   function buildStage(scene) {
+    var sliderHtml = '';
+    if (scene.slider) {
+      sliderHtml = '<label class="viz-slider"><span>' + esc(scene.slider[0]) + '</span><input type="range" min="0" max="100" value="' + scene.slider[1] + '" data-label="' + esc(scene.slider[0]) + '" data-unit="' + esc(scene.slider[2] || '') + '" aria-label="' + esc(scene.slider[0]) + '"/><b class="viz-range-val">' + scene.slider[1] + (scene.slider[2] || '') + '</b></label>';
+    }
+    var actionsHtml = (scene.actions || []).map(function (a) {
+      return '<button type="button" data-vizact="' + a[0] + '">' + esc(a[1]) + '</button>';
+    }).join('');
+    var toolsHtml = (sliderHtml || actionsHtml) ? '<div class="viz-tools">' + sliderHtml + actionsHtml + '<span class="viz-hint">' + esc(scene.hint || '') + '</span></div>' : '';
+    stage.dataset.vx = scene.slider ? String(scene.slider[1] / 100) : '.7';
+    stage.dataset.sceneIndex = String(i);
+    stage.classList.remove('shield-on');
     stage.innerHTML = '<div class="scene-top"><span class="scene-kicker">' + esc(scene.kicker) + '</span><span class="scene-index">' + (i + 1) + ' / ' + scenes.length + '</span></div>' +
-      '<div class="viz">' + videoVisualMarkup(scene.art) + '</div>' +
-      '<h3 class="scene-title">' + esc(scene.title) + '</h3><div class="scene-icon">' + esc(scene.icon) + '</div>';
-    captions.innerHTML = '<span class="cap-dot"></span>' + esc(scene.text);
+      '<div class="viz viz-enter" id="vizBox">' + videoVisualMarkup(scene.art, lv) + '</div>' +
+      '<h3 class="scene-title">' + esc(scene.title) + '</h3>' +
+      toolsHtml;
+    var capWords = String(scene.text || '').split(/\s+/).filter(Boolean).map(function (word) { return '<span class="cap-word">' + esc(word) + '</span>'; }).join(' ');
+    captions.innerHTML = '<span class="cap-dot"></span><span class="cap-text">' + capWords + '</span>';
+    lastWord = -1;
+    setDetail(scene.kicker.replace(/^\d+ · /, ''), scene.detail || '');
     Array.prototype.forEach.call($('#transcriptList').querySelectorAll('.transcript-line'), function (b, bi) {
       b.classList.toggle('active', bi === i);
     });
+    Array.prototype.forEach.call(($('#sceneDots') || { querySelectorAll: function () { return []; } }).querySelectorAll('.scene-dot'), function (b, bi) {
+      b.classList.toggle('active', bi === i);
+    });
+    wireVizTools(scene);
+    if (scene.art === 'attention') focusToken(2);
+    if (scene.art === 'agent') {
+      loopStep = 0;
+      Array.prototype.forEach.call(stage.querySelectorAll('.vloopnode'), function (n, ni) { n.classList.toggle('active', ni === 0); });
+    }
   }
   function updateProgress() {
     var scene = scenes[i];
     var p = Math.min(1, sceneElapsed / scene.duration);
     if (speaking && !narrationDone) p = Math.min(p, 0.92);
+    if (Number(stage.dataset.sceneIndex) !== i) buildStage(scene);
     applyVisualProgress(stage, scene, p);
+    var words = captions.querySelectorAll('.cap-word');
+    var wi = Math.min(words.length - 1, Math.floor(p * words.length));
+    if (wi !== lastWord) {
+      lastWord = wi;
+      for (var k = 0; k < words.length; k++) words[k].classList.toggle('on', k <= wi);
+    }
     var shown = scene.start + Math.min(sceneElapsed, scene.duration);
     fill.style.width = (shown / total * 100) + '%';
-    timeEl.textContent = fmtTimeLocal(shown) + ' / ' + fmtTimeLocal(total);
+    timeEl.textContent = fmtTime(shown) + ' / ' + fmtTime(total);
     playBtn.textContent = playing ? '❚❚' : '▶';
     voiceBtn.textContent = voiceOn ? '🔊' : '🔇';
     speedBtn.textContent = speed + '×';
+    stage.classList.toggle('is-paused', !playing);
+    var svg = stage.querySelector('.viz svg');
+    if (svg && wasPlaying !== playing) {
+      wasPlaying = playing;
+      try { if (playing) svg.unpauseAnimations(); else svg.pauseAnimations(); } catch (e) {}
+    }
   }
   function speakCurrent() {
     if (!valid()) return;
@@ -1048,11 +1413,15 @@ function startVideo(lv) {
     updateProgress();
   }
   function seek(ms) {
-    ms = Math.max(0, Math.min(scenes[i].duration * 2, ms));
+    ms = Math.max(0, Math.min(total - 1, ms));
     var ni = sceneIndexAt(ms);
-    if (ni !== i) enterScene(ni);
-    sceneElapsed = Math.max(0, ms - scenes[ni].start);
-    speakCurrent();
+    if (ni !== i) {
+      enterScene(ni);
+      sceneElapsed = Math.max(0, ms - scenes[ni].start);
+    } else {
+      sceneElapsed = Math.max(0, ms - scenes[ni].start);
+      speakCurrent();
+    }
     updateProgress();
   }
   function tick() {
@@ -1061,6 +1430,7 @@ function startVideo(lv) {
     var dt = Math.min(500, now - lastTick);
     lastTick = now;
     sceneElapsed += dt * speed;
+    lastTick = now;
     var scene = scenes[i];
     if (narrationDone && sceneElapsed >= scene.duration) { advance(); return; }
     if (speaking && !narrationDone && sceneElapsed > scene.duration * 3) { advance(); return; }
@@ -1095,9 +1465,7 @@ function startVideo(lv) {
   $('#vProgress').onclick = function (e) {
     var r = this.getBoundingClientRect();
     var frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    var target = frac * total;
-    var ni = sceneIndexAt(target);
-    seek(scenes[ni].start + (target - scenes[ni].start));
+    seek(frac * total);
   };
   voiceBtn.onclick = function () {
     voiceOn = !voiceOn;
@@ -1112,10 +1480,44 @@ function startVideo(lv) {
     if (voiceOn) speakCurrent();
     updateProgress();
   };
+  var fullBtn = $('#vFull');
+  if (fullBtn) fullBtn.onclick = function () {
+    var player = $('.video-player');
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (player && player.requestFullscreen) player.requestFullscreen();
+    } catch (e) {}
+  };
+  stage.onmousemove = function (e) {
+    var viz = $('#vizBox');
+    if (!viz) return;
+    var r = stage.getBoundingClientRect();
+    var dx = (e.clientX - r.left) / r.width - .5;
+    var dy = (e.clientY - r.top) / r.height - .5;
+    viz.style.transform = 'translate3d(' + (dx * 10) + 'px,' + (dy * 8) + 'px,0)';
+    stage.style.setProperty('--mx', ((dx + .5) * 100) + '%');
+    stage.style.setProperty('--my', ((dy + .5) * 100) + '%');
+  };
+  stage.onmouseleave = function () {
+    var viz = $('#vizBox');
+    if (viz) viz.style.transform = '';
+  };
+  function keyHandler(e) {
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!document.querySelector('#view-lesson.active')) return;
+    if (e.code === 'Space') { e.preventDefault(); playBtn.click(); }
+    else if (e.key === 'ArrowRight') enterScene(i + 1);
+    else if (e.key === 'ArrowLeft') enterScene(i - 1);
+  }
+  if (window.__videoKeyHandler) document.removeEventListener('keydown', window.__videoKeyHandler);
+  window.__videoKeyHandler = keyHandler;
+  document.addEventListener('keydown', keyHandler);
+
   $('#vPdf').onclick = function () { downloadLessonPDF(lv, scenes, w); toast('PDF summary downloaded.'); };
   $('#downloadTranscript').onclick = function () { downloadLessonPDF(lv, scenes, w); toast('PDF summary downloaded.'); };
   $('#copyTranscript').onclick = function () {
-    var text = scenes.map(function (s) { return '[' + fmtTimeLocal(s.start) + '] ' + s.title + '\n' + s.text; }).join('\n\n');
+    var text = scenes.map(function (s) { return '[' + fmtTime(s.start) + '] ' + s.title + '\n' + s.text; }).join('\n\n');
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Transcript copied.'); });
     else toast('Clipboard unavailable.');
   };
@@ -1124,6 +1526,7 @@ function stopVideo() {
   videoToken++;
   clearInterval(videoTimer);
   clearTimeout(speechDelayTimer);
+  if (window.__videoKeyHandler) { document.removeEventListener('keydown', window.__videoKeyHandler); window.__videoKeyHandler = null; }
   if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
 }
 
